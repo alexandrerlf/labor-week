@@ -6,6 +6,7 @@ import { useEffect, type ReactNode } from "react";
 import { CalendarRange, Cloud, CloudOff, Download, HelpCircle, LayoutDashboard, RefreshCw, Scale, Settings, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Onboarding, openTutorial } from "./Onboarding";
+import { Modal } from "./ui";
 import { openInstallHelp, PwaNotices } from "./PwaNotices";
 
 const NAV = [
@@ -57,6 +58,34 @@ function SyncBadge({ compact = false }: { compact?: boolean }) {
     <Link href="/config" className="flex items-center gap-1.5 text-[11px] text-slate-300 hover:text-white">
       {m.i} <span className={compact ? "sr-only" : ""}>{m.t}</span>
     </Link>
+  );
+}
+
+function resumo(w: { employees: unknown[]; schedules: { name: string }[]; updatedAt: string }) {
+  const quando = w.updatedAt ? new Date(w.updatedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—";
+  return `${w.employees.length} pessoa(s), ${w.schedules.length} escala(s) · alterado em ${quando}`;
+}
+
+function CloudConflict() {
+  const { cloudConflict, resolveConflict } = useStore();
+  if (!cloudConflict) return null;
+  return (
+    <Modal open onClose={() => {}} title="Qual versão você quer usar?">
+      <p className="text-sm text-slate-600">
+        Você já tem dados salvos na sua conta e também neste aparelho. Escolha qual versão continua. A outra fica guardada
+        neste aparelho como cópia de segurança.
+      </p>
+      <div className="mt-4 space-y-2">
+        <button onClick={() => resolveConflict("nuvem")} className="w-full rounded-xl border border-ink-900 bg-slate-50 px-4 py-3 text-left">
+          <div className="flex items-center gap-2 text-sm font-semibold text-ink-900"><Cloud size={16} /> Usar os dados da conta (recomendado)</div>
+          <div className="mt-0.5 text-xs text-slate-500">{resumo(cloudConflict.remote)}</div>
+        </button>
+        <button onClick={() => resolveConflict("aparelho")} className="w-full rounded-xl border border-line px-4 py-3 text-left hover:border-slate-300">
+          <div className="text-sm font-semibold text-ink-900">Usar os dados deste aparelho</div>
+          <div className="mt-0.5 text-xs text-slate-500">{resumo(cloudConflict.local)} · substitui os da conta</div>
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -125,6 +154,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <Onboarding />
+      <CloudConflict />
       <PwaNotices />
 
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">

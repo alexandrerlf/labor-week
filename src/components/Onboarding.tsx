@@ -103,7 +103,8 @@ const STEPS: Step[] = [
     text: (
       <>
         O Escala Certa é um app instalável: fica na tela inicial, abre em tela cheia e <b>funciona sem internet</b>.
-        Tudo é salvo no aparelho a cada mudança, então nada se perde se a página fechar.
+        Tudo é salvo no aparelho a cada mudança. Para guardar também na sua conta e usar no celular e no computador,
+        entre com seu e-mail em <b>Ajustes</b>.
       </>
     ),
   },

@@ -13,7 +13,9 @@ import { useStore } from "@/lib/store";
 import type { DayHours, Holiday, Settings, TimeWindow, Weekday, Workspace } from "@/lib/types";
 
 export default function ConfigPage() {
-  const { ws, update, replace, cloudEnabled, session, signIn, signOut, sync } = useStore();
+  const { ws, update, replace, cloudEnabled, session, signIn, signOut, sync, verifyCode } = useStore();
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState("");
   const s = ws.settings;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => update((w) => ({ ...w, settings: { ...w.settings, [k]: v } }));
   const [email, setEmail] = useState("");
@@ -95,10 +97,23 @@ export default function ConfigPage() {
               <Button variant="secondary" icon={<LogOut size={15} />} onClick={signOut}>Sair</Button>
             </div>
           ) : (
-            <form className="flex flex-col gap-2 md:flex-row" onSubmit={async (e) => { e.preventDefault(); const err = await signIn(email); setMsg(err ?? "Enviamos um link de acesso para o seu e-mail."); }}>
-              <input className="input" type="email" required placeholder="seu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <Button type="submit">Receber link</Button>
-            </form>
+            <div className="space-y-3">
+              <p className="text-sm text-slate-600">
+                Entre com seu e-mail para <b>guardar a escala na sua conta</b>: se trocar de celular ou limpar o navegador, nada se perde, e o
+                celular e o computador ficam iguais, ao vivo. Não precisa de senha.
+              </p>
+              <form className="flex flex-col gap-2 md:flex-row" onSubmit={async (e) => { e.preventDefault(); const err = await signIn(email); setCodeSent(!err); setMsg(err ?? "Enviamos um e-mail. Toque no link ou digite o código abaixo."); }}>
+                <input className="input" type="email" required autoComplete="email" placeholder="seu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Button type="submit">{codeSent ? "Reenviar" : "Entrar"}</Button>
+              </form>
+              {codeSent && (
+                <form className="flex flex-col gap-2 md:flex-row" onSubmit={async (e) => { e.preventDefault(); const err = await verifyCode(email, code); setMsg(err ?? "Pronto, você entrou."); }}>
+                  <input className="input tabular tracking-[0.3em]" inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="código do e-mail" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-label="Código recebido por e-mail" />
+                  <Button type="submit" variant="secondary" disabled={code.length < 6}>Confirmar código</Button>
+                </form>
+              )}
+              {codeSent && <p className="text-[11px] text-slate-400">No app instalado no iPhone, use o código: o link abre no Safari, fora do app.</p>}
+            </div>
           )}
           {msg && <p className="text-xs text-slate-500">{msg}</p>}
         </Card>
