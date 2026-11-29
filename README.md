@@ -50,10 +50,7 @@ Tudo é salvo no aparelho (localStorage) e, com login, também na conta (Supabas
 O app já aponta para o projeto `escala-certa` (URL e chave publishable em `src/lib/supabase.ts`; são públicas, os dados são protegidos por RLS). Variáveis `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` têm prioridade; `NEXT_PUBLIC_SUPABASE_URL=off` desliga a nuvem.
 
 1. Migrações em `supabase/migrations/` (tabela `workspaces` com RLS por usuário e Realtime). Já aplicadas no projeto.
-2. Authentication → URL Configuration: Site URL `https://labor-week.vercel.app` e Redirect URLs `https://labor-week.vercel.app/**` e `https://labor-week-*.vercel.app/**`.
-3. Authentication → Emails → Magic Link: inclua `{{ .Token }}` no texto para o login por código (necessário no app instalado no iPhone).
-4. Uso só do gestor: o login não cria contas (`shouldCreateUser: false`). Crie a conta do gestor em Authentication → Users → Add user → Create new user (com "Auto Confirm User") e desligue "Allow new users to sign up" em Authentication → Sign In / Providers.
-5. Para enviar e-mail a qualquer pessoa, configure um SMTP próprio (o e-mail padrão do Supabase só entrega para membros da organização e tem limite baixo).
+2. Login do gestor por **e-mail e senha** (sem envio de e-mail, então não precisa de SMTP). Crie a conta em Authentication → Users → Add user → Create new user, com senha e "Auto Confirm User", e desligue "Allow new users to sign up" em Authentication → Sign In / Providers. Para redefinir uma senha esquecida, use o mesmo painel; o gestor também troca a senha em Ajustes.
 
 No primeiro login num aparelho que já tem dados diferentes dos da conta, o app pergunta qual versão usar e guarda a outra como cópia.
 

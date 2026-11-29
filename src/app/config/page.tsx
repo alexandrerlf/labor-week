@@ -13,9 +13,10 @@ import { useStore } from "@/lib/store";
 import type { DayHours, Holiday, Settings, TimeWindow, Weekday, Workspace } from "@/lib/types";
 
 export default function ConfigPage() {
-  const { ws, update, replace, cloudEnabled, session, signIn, signOut, sync, verifyCode } = useStore();
-  const [codeSent, setCodeSent] = useState(false);
-  const [code, setCode] = useState("");
+  const { ws, update, replace, cloudEnabled, session, signIn, signOut, sync, changePassword } = useStore();
+  const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [showChange, setShowChange] = useState(false);
   const s = ws.settings;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => update((w) => ({ ...w, settings: { ...w.settings, [k]: v } }));
   const [email, setEmail] = useState("");
@@ -26,21 +27,21 @@ export default function ConfigPage() {
   return (
     <>
       <PageHeader eyebrow="Ajustes" title="Loja e regras" subtitle="Horário da loja, mínimo de pessoas por dia e a fase da regra 5x2." />
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 [&>*]:min-w-0">
         <Card className="space-y-4 p-6">
           <div className="font-semibold text-ink-900">Loja</div>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Nome da loja"><input className="input" value={s.storeName} onChange={(e) => set("storeName", e.target.value)} placeholder="Ex.: Loja Shopping Ponta Negra" /></Field>
             <Field label="Gestor(a)"><input className="input" value={s.managerName} onChange={(e) => set("managerName", e.target.value)} /></Field>
-            <Field label="Abre às"><input type="time" className="input" value={s.openTime} onChange={(e) => update((w) => ({ ...w, settings: { ...w.settings, openTime: e.target.value, shifts: defaultShifts(e.target.value, w.settings.closeTime) } }))} /></Field>
-            <Field label="Fecha às"><input type="time" className="input" value={s.closeTime} onChange={(e) => update((w) => ({ ...w, settings: { ...w.settings, closeTime: e.target.value, shifts: defaultShifts(w.settings.openTime, e.target.value) } }))} /></Field>
+            <Field label="Abre às"><input type="time" className="input min-w-0 flex-1" value={s.openTime} onChange={(e) => update((w) => ({ ...w, settings: { ...w.settings, openTime: e.target.value, shifts: defaultShifts(e.target.value, w.settings.closeTime) } }))} /></Field>
+            <Field label="Fecha às"><input type="time" className="input min-w-0 flex-1" value={s.closeTime} onChange={(e) => update((w) => ({ ...w, settings: { ...w.settings, closeTime: e.target.value, shifts: defaultShifts(w.settings.openTime, e.target.value) } }))} /></Field>
           </div>
           <Field label="Dias de funcionamento e mínimo de pessoas" hint="O gerador evita deixar o dia abaixo do mínimo.">
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1 md:gap-1.5">
               {days.map((d) => {
                 const open = s.openDays.includes(d);
                 return (
-                  <div key={d} className={`rounded-xl border p-2 text-center ${open ? "border-ink-900/20 bg-white" : "border-line bg-slate-50 opacity-60"}`}>
+                  <div key={d} className={`min-w-0 rounded-xl border px-1 py-2 text-center md:p-2 ${open ? "border-ink-900/20 bg-white" : "border-line bg-slate-50 opacity-60"}`}>
                     <button type="button" className={`w-full text-xs font-semibold ${open ? "text-ink-900" : "text-slate-400"}`} onClick={() => set("openDays", open ? s.openDays.filter((x) => x !== d) : [...s.openDays, d])}>{WEEKDAY_SHORT[d]}</button>
                     <input type="number" min={0} max={99} disabled={!open} className="tabular mt-1 w-full rounded-lg bg-slate-50 py-1 text-center text-sm outline-none" value={s.minStaff[d]} onChange={(e) => { const m = [...s.minStaff]; m[d] = Number(e.target.value) || 0; set("minStaff", m); }} aria-label={`Mínimo ${WEEKDAY_SHORT[d]}`} />
                   </div>
@@ -54,7 +55,7 @@ export default function ConfigPage() {
               {s.shifts.map((sh, i) => (
                 <div key={sh.id}>
                   <div className="mb-1 text-[11px] text-slate-500">{sh.label}</div>
-                  <input type="time" className="input" value={sh.start} onChange={(e) => { const arr = [...s.shifts]; arr[i] = { ...sh, start: e.target.value }; set("shifts", arr); }} />
+                  <input type="time" className="input min-w-0 flex-1" value={sh.start} onChange={(e) => { const arr = [...s.shifts]; arr[i] = { ...sh, start: e.target.value }; set("shifts", arr); }} />
                 </div>
               ))}
             </div>
@@ -92,27 +93,31 @@ export default function ConfigPage() {
           {!cloudEnabled ? (
             <p className="text-sm text-slate-500">Os dados estão salvos só neste aparelho. Quando o Supabase for configurado, você entra com o e-mail e o painel fica sincronizado ao vivo no celular e no computador.</p>
           ) : session ? (
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-slate-600">Conectada como <b>{session.user.email}</b>. As mudanças aparecem em tempo real nos seus aparelhos.</p>
-              <Button variant="secondary" icon={<LogOut size={15} />} onClick={signOut}>Sair</Button>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-slate-600">Conectado como <b>{session.user.email}</b>. A escala fica guardada na conta e igual em todos os aparelhos.</p>
+                <Button variant="secondary" icon={<LogOut size={15} />} onClick={() => { if (confirm("Sair da conta neste aparelho? Os dados continuam salvos na conta.")) signOut(); }}>Sair</Button>
+              </div>
+              {showChange ? (
+                <form className="flex flex-col gap-2 md:flex-row" onSubmit={async (e) => { e.preventDefault(); const err = await changePassword(newPassword); setMsg(err ?? "Senha alterada."); if (!err) { setNewPassword(""); setShowChange(false); } }}>
+                  <input className="input" type="password" autoComplete="new-password" minLength={8} required placeholder="nova senha (mín. 8 caracteres)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                  <Button type="submit" variant="secondary">Salvar senha</Button>
+                </form>
+              ) : (
+                <button type="button" className="text-xs text-slate-500 underline" onClick={() => setShowChange(true)}>Trocar senha</button>
+              )}
             </div>
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-slate-600">
-                Entre com seu e-mail para <b>guardar a escala na sua conta</b>: se trocar de celular ou limpar o navegador, nada se perde, e o
-                celular e o computador ficam iguais, ao vivo. Não precisa de senha.
+                Entre com o e-mail e a senha do gestor para <b>guardar a escala na conta</b>: se trocar de celular ou limpar o navegador, nada se perde, e o celular e o computador ficam iguais, ao vivo.
               </p>
-              <form className="flex flex-col gap-2 md:flex-row" onSubmit={async (e) => { e.preventDefault(); const err = await signIn(email); setCodeSent(!err); setMsg(err ?? "Enviamos um e-mail. Toque no link ou digite o código abaixo."); }}>
-                <input className="input" type="email" required autoComplete="email" placeholder="seu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-                <Button type="submit">{codeSent ? "Reenviar" : "Entrar"}</Button>
+              <form className="grid gap-2 md:grid-cols-[1fr_1fr_auto]" onSubmit={async (e) => { e.preventDefault(); const err = await signIn(email, password); setMsg(err); if (!err) setPassword(""); }}>
+                <input className="input" type="email" required autoComplete="username" placeholder="e-mail do gestor" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="E-mail" />
+                <input className="input" type="password" required autoComplete="current-password" placeholder="senha" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Senha" />
+                <Button type="submit">Entrar</Button>
               </form>
-              {codeSent && (
-                <form className="flex flex-col gap-2 md:flex-row" onSubmit={async (e) => { e.preventDefault(); const err = await verifyCode(email, code); setMsg(err ?? "Pronto, você entrou."); }}>
-                  <input className="input tabular tracking-[0.3em]" inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="código do e-mail" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-label="Código recebido por e-mail" />
-                  <Button type="submit" variant="secondary" disabled={code.length < 6}>Confirmar código</Button>
-                </form>
-              )}
-              {codeSent && <p className="text-[11px] text-slate-400">No app instalado no iPhone, use o código: o link abre no Safari, fora do app.</p>}
+              <p className="text-[11px] text-slate-400">Esqueceu a senha? Peça ao administrador para redefinir no painel do Supabase.</p>
             </div>
           )}
           {msg && <p className="text-xs text-slate-500">{msg}</p>}
@@ -179,13 +184,13 @@ function SectorRotation() {
   return (
     <Card className="space-y-5 p-6 xl:col-span-2">
       <div className="flex items-center gap-2 font-semibold text-ink-900"><CalendarHeart size={17} /> Rodízio do fim do dia e feriados</div>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="space-y-3">
           <Field label="Faixa coberta pelo rodízio" hint="Uma pessoa por semana sai do horário fixo e cobre esta faixa. Marque quem participa em Equipe (“varia 1 semana no mês”).">
             <div className="flex items-center gap-2">
-              <input type="time" className="input" value={s.lateShiftStart} onChange={(e) => set("lateShiftStart", e.target.value)} aria-label="Início do rodízio" />
+              <input type="time" className="input min-w-0 flex-1" value={s.lateShiftStart} onChange={(e) => set("lateShiftStart", e.target.value)} aria-label="Início do rodízio" />
               <span className="text-xs text-slate-400">às</span>
-              <input type="time" className="input" value={s.lateShiftEnd} onChange={(e) => set("lateShiftEnd", e.target.value)} aria-label="Fim do rodízio" />
+              <input type="time" className="input min-w-0 flex-1" value={s.lateShiftEnd} onChange={(e) => set("lateShiftEnd", e.target.value)} aria-label="Fim do rodízio" />
             </div>
           </Field>
           <p className="text-xs text-slate-500">
@@ -254,9 +259,9 @@ function WindowsEditor({ value, onChange, addLabel = "Adicionar turno" }: { valu
     <div className="space-y-2">
       {value.map((w, i) => (
         <div key={i} className="flex items-center gap-2">
-          <input type="time" className="input" value={w.start} onChange={(e) => patch(i, { start: e.target.value })} aria-label={`Início do turno ${i + 1}`} />
+          <input type="time" className="input min-w-0 flex-1" value={w.start} onChange={(e) => patch(i, { start: e.target.value })} aria-label={`Início do turno ${i + 1}`} />
           <span className="text-xs text-slate-400">às</span>
-          <input type="time" className="input" value={w.end} onChange={(e) => patch(i, { end: e.target.value })} aria-label={`Fim do turno ${i + 1}`} />
+          <input type="time" className="input min-w-0 flex-1" value={w.end} onChange={(e) => patch(i, { end: e.target.value })} aria-label={`Fim do turno ${i + 1}`} />
           <button type="button" className="p-2 text-slate-400 hover:text-bad-600" onClick={() => onChange(value.filter((_, k) => k !== i))} aria-label={`Remover turno ${i + 1}`}>
             <Trash2 size={15} />
           </button>

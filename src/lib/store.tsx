@@ -24,10 +24,10 @@ interface StoreValue {
   /** Primeiro login neste aparelho com dados aqui e na nuvem: a pessoa escolhe qual versão usar */
   cloudConflict: { remote: Workspace; local: Workspace } | null;
   resolveConflict: (keep: "nuvem" | "aparelho") => void;
-  verifyCode: (email: string, code: string) => Promise<string | null>;
+  changePassword: (password: string) => Promise<string | null>;
   session: Session | null;
   cloudEnabled: boolean;
-  signIn: (email: string) => Promise<string | null>;
+  signIn: (email: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
 }
 
@@ -237,23 +237,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const replace = useCallback((w: Workspace) => setWs({ ...w, updatedAt: new Date().toISOString() }), []);
 
+  // uso só do gestor: e-mail e senha, sem envio de e-mail. A conta é criada no painel do Supabase.
   const signIn = useCallback(
-    async (email: string) => {
+    async (email: string, password: string) => {
       if (!supabase) return "Nuvem não configurada.";
-      // uso só do gestor: o login não cria contas novas; a conta é criada no painel do Supabase
-      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin, shouldCreateUser: false } });
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (!error) return null;
-      if (/signups? not allowed|user not found/i.test(error.message)) return "Este e-mail não tem acesso ao app. Use o e-mail do gestor.";
-      if (/rate limit|security purposes/i.test(error.message)) return "Muitas tentativas. Espere alguns minutos e tente de novo.";
+      if (/invalid login credentials/i.test(error.message)) return "E-mail ou senha incorretos.";
+      if (/rate limit|too many/i.test(error.message)) return "Muitas tentativas. Espere alguns minutos e tente de novo.";
+      if (/fetch|network/i.test(error.message)) return "Sem conexão. Tente de novo quando a internet voltar.";
       return error.message;
     },
     [supabase],
   );
-  const verifyCode = useCallback(
-    async (email: string, code: string) => {
+
+  const changePassword = useCallback(
+    async (password: string) => {
       if (!supabase) return "Nuvem não configurada.";
-      const { error } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: "email" });
-      return error ? "Código inválido ou vencido. Peça um novo." : null;
+      const { error } = await supabase.auth.updateUser({ password });
+      if (!error) return null;
+      if (/weak|at least|characters/i.test(error.message)) return "Senha fraca: use pelo menos 8 caracteres, com letras e números.";
+      if (/same/i.test(error.message)) return "A nova senha precisa ser diferente da atual.";
+      return error.message;
     },
     [supabase],
   );
@@ -281,8 +286,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [supabase, markCloudReady]);
 
   const value = useMemo<StoreValue>(
-    () => ({ ws, ready, update, replace, sync, saveError, cloudConflict, resolveConflict, verifyCode, session, cloudEnabled: !!supabase, signIn, signOut }),
-    [ws, ready, update, replace, sync, saveError, cloudConflict, resolveConflict, verifyCode, session, supabase, signIn, signOut],
+    () => ({ ws, ready, update, replace, sync, saveError, cloudConflict, resolveConflict, changePassword, session, cloudEnabled: !!supabase, signIn, signOut }),
+    [ws, ready, update, replace, sync, saveError, cloudConflict, resolveConflict, changePassword, session, supabase, signIn, signOut],
   );
   return (
     <Ctx.Provider value={value}>
