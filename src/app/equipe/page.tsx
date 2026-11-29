@@ -1,0 +1,245 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { CalendarOff, Pencil, Plus, Search, Trash2, UserPlus, Users } from "lucide-react";
+import { Avatar, Badge, Button, Card, EmptyState, Field, Modal, PageHeader, Segmented } from "@/components/ui";
+import { demoEmployees, newEmployee } from "@/lib/defaults";
+import { brDate, hoursLabel, todayLocal, WEEKDAY_SHORT } from "@/lib/dates";
+import { uid } from "@/lib/generator";
+import { useStore } from "@/lib/store";
+import type { Absence, AbsenceType, Employee, Weekday } from "@/lib/types";
+
+const ABS: { value: AbsenceType; label: string }[] = [
+  { value: "ferias", label: "Férias" },
+  { value: "atestado", label: "Atestado" },
+  { value: "licenca", label: "Licença" },
+  { value: "folga_extra", label: "Folga extra / banco" },
+  { value: "outro", label: "Outro" },
+];
+const absLabel = (t: AbsenceType) => ABS.find((a) => a.value === t)?.label ?? t;
+
+export default function EquipePage() {
+  const { ws, update } = useStore();
+  const [editing, setEditing] = useState<Employee | null>(null);
+  const [q, setQ] = useState("");
+  const today = todayLocal();
+
+  const list = useMemo(
+    () => ws.employees.filter((e) => `${e.name} ${e.role}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)),
+    [ws.employees, q],
+  );
+
+  const save = (e: Employee) => {
+    update((w) => {
+      const exists = w.employees.some((x) => x.id === e.id);
+      return { ...w, employees: exists ? w.employees.map((x) => (x.id === e.id ? e : x)) : [...w.employees, e] };
+    });
+    setEditing(null);
+  };
+  const remove = (id: string) => {
+    if (!confirm("Remover esta pessoa da equipe?")) return;
+    update((w) => ({ ...w, employees: w.employees.filter((x) => x.id !== id) }));
+    setEditing(null);
+  };
+
+  const weekly = (e: Employee) => Math.min(e.dailyHours, ws.settings.dailyLimit) * 5;
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Cadastro"
+        title="Equipe"
+        subtitle="Cadastre cada pessoa com a jornada diária, folgas preferidas e ausências. O gerador usa esses dados para montar a escala 5x2."
+        actions={
+          <>
+            {ws.employees.length === 0 && (
+              <Button variant="secondary" onClick={() => update((w) => ({ ...w, employees: demoEmployees() }))}>
+                Carregar time de exemplo
+              </Button>
+            )}
+            <Button icon={<UserPlus size={16} />} onClick={() => setEditing(newEmployee())}>
+              Adicionar pessoa
+            </Button>
+          </>
+        }
+      />
+
+      {ws.employees.length === 0 ? (
+        <EmptyState
+          icon={<Users size={24} />}
+          title="Nenhuma pessoa cadastrada"
+          text="Adicione as pessoas do time (nome, função e se trabalham 6h ou 8h por dia). Você pode começar com um time de exemplo para conhecer o app."
+          action={
+            <>
+              <Button variant="secondary" onClick={() => update((w) => ({ ...w, employees: demoEmployees() }))}>Usar exemplo</Button>
+              <Button icon={<Plus size={16} />} onClick={() => setEditing(newEmployee())}>Adicionar pessoa</Button>
+            </>
+          }
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="flex items-center gap-3 border-b border-line px-5 py-3">
+            <Search size={16} className="text-slate-400" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou função" className="flex-1 bg-transparent text-sm outline-none" />
+            <span className="text-xs text-slate-400">{ws.employees.filter((e) => e.active).length} ativos</span>
+          </div>
+          <div className="divide-y divide-line">
+            {list.map((e) => {
+              const current = e.absences.find((a) => today >= a.start && today <= a.end);
+              const next = e.absences.filter((a) => a.start > today).sort((a, b) => a.start.localeCompare(b.start))[0];
+              return (
+                <button key={e.id} onClick={() => setEditing(e)} className={`flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-slate-50 ${e.active ? "" : "opacity-50"}`}>
+                  <Avatar name={e.name} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-ink-900">{e.name}</span>
+                      {!e.active && <Badge>Inativo</Badge>}
+                      {current && <Badge tone="warn">{absLabel(current.type)} até {brDate(current.end)}</Badge>}
+                    </div>
+                    <div className="mt-0.5 text-xs text-slate-500">
+                      {e.role} · {hoursLabel(e.dailyHours)}/dia · {hoursLabel(weekly(e))}/semana
+                      {e.preferredOff.length > 0 && <> · prefere folga {e.preferredOff.map((d) => WEEKDAY_SHORT[d]).join(", ")}</>}
+                    </div>
+                  </div>
+                  {next && !current && (
+                    <span className="hidden items-center gap-1 text-xs text-slate-500 md:flex">
+                      <CalendarOff size={14} /> {absLabel(next.type)} em {brDate(next.start)}
+                    </span>
+                  )}
+                  <Pencil size={16} className="text-slate-300" />
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      {editing && (
+        <EmployeeForm
+          initial={editing}
+          dailyLimit={ws.settings.dailyLimit}
+          isNew={!ws.employees.some((x) => x.id === editing.id)}
+          onClose={() => setEditing(null)}
+          onSave={save}
+          onDelete={() => remove(editing.id)}
+        />
+      )}
+    </>
+  );
+}
+
+function EmployeeForm({ initial, isNew, dailyLimit, onClose, onSave, onDelete }: { initial: Employee; isNew: boolean; dailyLimit: number; onClose: () => void; onSave: (e: Employee) => void; onDelete: () => void }) {
+  const [e, setE] = useState<Employee>(initial);
+  const [abs, setAbs] = useState<Absence>({ id: uid(), type: "ferias", start: todayLocal(), end: todayLocal() });
+  const set = <K extends keyof Employee>(k: K, v: Employee[K]) => setE((x) => ({ ...x, [k]: v }));
+  const preset = [6, 8, 8.4].includes(e.dailyHours) ? e.dailyHours : -1;
+  const toggleDay = (d: Weekday) => set("preferredOff", e.preferredOff.includes(d) ? e.preferredOff.filter((x) => x !== d) : [...e.preferredOff, d]);
+
+  return (
+    <Modal
+      open
+      wide
+      onClose={onClose}
+      title={isNew ? "Nova pessoa" : `Editar ${initial.name}`}
+      footer={
+        <>
+          {!isNew && <Button variant="danger" icon={<Trash2 size={15} />} onClick={onDelete} className="mr-auto">Remover</Button>}
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button disabled={!e.name.trim()} onClick={() => onSave({ ...e, name: e.name.trim() })}>Salvar</Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="Nome completo">
+          <input autoFocus className="input" value={e.name} onChange={(x) => set("name", x.target.value)} placeholder="Ex.: Maria da Silva" />
+        </Field>
+        <Field label="Função">
+          <input className="input" value={e.role} onChange={(x) => set("role", x.target.value)} placeholder="Vendedor(a), Caixa, Estoquista…" />
+        </Field>
+        <Field label="Jornada diária" hint={`Semana 5x2: ${hoursLabel(Math.min(e.dailyHours, dailyLimit) * 5)}. Intervalo: ${e.dailyHours > 6 ? "1h" : e.dailyHours > 4 ? "15 min" : "não obrigatório"} (CLT art. 71).`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              value={preset}
+              onChange={(v) => v > 0 && set("dailyHours", v)}
+              options={[
+                { value: 6, label: "6h" },
+                { value: 8, label: "8h" },
+                { value: 8.4, label: "8h24" },
+                { value: -1, label: "Outra" },
+              ]}
+            />
+            {preset === -1 && (
+              <input type="number" min={1} max={dailyLimit} step={0.5} className="input w-24" value={e.dailyHours} onChange={(x) => set("dailyHours", Number(x.target.value) || 1)} />
+            )}
+          </div>
+          {e.dailyHours > dailyLimit && <span className="mt-1 block text-[11px] text-bad-600">Acima do limite diário configurado ({hoursLabel(dailyLimit)}). O gerador vai limitar.</span>}
+        </Field>
+        <Field label="Sexo" hint="Usado só para a regra de domingos: mulheres têm revezamento quinzenal (CLT art. 386).">
+          <Segmented value={e.gender} onChange={(v) => set("gender", v)} options={[{ value: "F", label: "Feminino" }, { value: "M", label: "Masculino" }, { value: "O", label: "Outro" }]} />
+        </Field>
+        <Field label="Folgas preferidas" hint="O gerador tenta dar folga nesses dias, se a cobertura permitir.">
+          <div className="flex flex-wrap gap-1.5">
+            {([1, 2, 3, 4, 5, 6, 0] as Weekday[]).map((d) => (
+              <button key={d} type="button" onClick={() => toggleDay(d)} className={`h-9 w-11 rounded-lg border text-xs font-medium transition ${e.preferredOff.includes(d) ? "border-ink-900 bg-ink-900 text-white" : "border-line bg-white text-slate-600 hover:border-slate-300"}`}>
+                {WEEKDAY_SHORT[d]}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="Turno preferido">
+          <select className="input" value={e.preferredShift ?? ""} onChange={(x) => set("preferredShift", x.target.value as Employee["preferredShift"])}>
+            <option value="">Rodízio automático</option>
+            <option value="abertura">Abertura</option>
+            <option value="intermediario">Intermediário</option>
+            <option value="fechamento">Fechamento</option>
+          </select>
+        </Field>
+        <Field label="WhatsApp (opcional)">
+          <input className="input" inputMode="tel" value={e.phone ?? ""} onChange={(x) => set("phone", x.target.value)} placeholder="(92) 9 9999-9999" />
+        </Field>
+        <Field label="E-mail (opcional)">
+          <input className="input" type="email" value={e.email ?? ""} onChange={(x) => set("email", x.target.value)} placeholder="nome@empresa.com" />
+        </Field>
+      </div>
+
+      <div className="mt-6 rounded-2xl border border-line bg-slate-50/60 p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <div className="text-sm font-semibold text-ink-900">Férias e ausências</div>
+            <div className="text-xs text-slate-500">Nesses dias a pessoa não entra na escala.</div>
+          </div>
+        </div>
+        {e.absences.length > 0 && (
+          <div className="mb-3 space-y-2">
+            {[...e.absences].sort((a, b) => a.start.localeCompare(b.start)).map((a) => (
+              <div key={a.id} className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-sm">
+                <span>
+                  <Badge tone="warn" className="mr-2">{absLabel(a.type)}</Badge>
+                  {brDate(a.start)} a {brDate(a.end)}
+                </span>
+                <button className="text-slate-400 hover:text-bad-600" onClick={() => set("absences", e.absences.filter((x) => x.id !== a.id))} aria-label="Remover ausência">
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="grid gap-2 md:grid-cols-[1fr_1fr_1fr_auto]">
+          <select className="input" value={abs.type} onChange={(x) => setAbs({ ...abs, type: x.target.value as AbsenceType })}>
+            {ABS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+          </select>
+          <input type="date" className="input" value={abs.start} onChange={(x) => setAbs({ ...abs, start: x.target.value, end: abs.end < x.target.value ? x.target.value : abs.end })} />
+          <input type="date" className="input" value={abs.end} min={abs.start} onChange={(x) => setAbs({ ...abs, end: x.target.value })} />
+          <Button variant="secondary" icon={<Plus size={15} />} onClick={() => { set("absences", [...e.absences, abs]); setAbs({ ...abs, id: uid() }); }}>
+            Adicionar
+          </Button>
+        </div>
+      </div>
+
+      <label className="mt-5 flex items-center gap-2 text-sm text-slate-600">
+        <input type="checkbox" checked={e.active} onChange={(x) => set("active", x.target.checked)} className="h-4 w-4 accent-ink-900" />
+        Ativo na escala
+      </label>
+    </Modal>
+  );
+}

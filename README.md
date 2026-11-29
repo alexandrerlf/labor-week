@@ -1,3 +1,61 @@
-# labor-week
+# Escala Certa · escala 5x2 para gestores de loja
 
-Escala Certa: app de escala 5x2.
+PWA para criar e gerenciar a escala do time de acordo com a **EC 141/2026** (fim da escala 6x1), que vale a partir de **16/12/2026**.
+
+## O que o app faz
+
+- **Equipe**: cadastro com nome, função, jornada diária (6h, 8h, 8h24 ou outra), folgas preferidas, turno preferido, contatos, férias, atestados e licenças.
+- **Gerador automático 5x2**: um motor de regras determinístico distribui as 2 folgas semanais, os domingos e os turnos e respeita a cobertura mínima por dia. Ajustes manuais ficam travados e são mantidos quando a escala é gerada de novo.
+- **Verificador**: aponta cada problema legal (mais de 5 dias, menos de 2 folgas, limite semanal ou diário, 7 dias seguidos, domingos, 11h entre jornadas, trabalho durante férias) e dá uma nota de conformidade.
+- **Painel ao vivo**: quem trabalha hoje e quem está em turno agora, cobertura da semana, alertas e próximas férias. Com o Supabase ligado, sincroniza em tempo real entre celular e computador.
+- **Exportar e compartilhar**: Excel (uma aba por semana), PDF, WhatsApp, e-mail, compartilhamento nativo do celular e impressão.
+- **Guia "Regras 5x2"** com o que o gestor precisa garantir e as fontes.
+- **Assistente opcional (SLM)**: um modelo pequeno comenta a semana e sugere ajustes. O motor de regras continua sendo a fonte da verdade.
+
+## Regras aplicadas
+
+| Regra | Base |
+|---|---|
+| 2 folgas remuneradas por semana, no mesmo mês | EC 141/2026 |
+| Até 42h/semana de 16/12/2026 a 15/12/2027; 40h depois | EC 141/2026 + decreto de nov/2026 |
+| Até 8h/dia (8h24 só com acordo/convenção ou liminar do STF, até 15/12/2027) | EC 141/2026, decreto, liminar STF |
+| Folga no domingo ao menos 1x a cada 3 semanas no comércio | Lei 10.101/2000, art. 6º |
+| Domingos alternados para mulheres | CLT art. 386 |
+| Folga até o 7º dia seguido | OJ 410 SDI-1 TST |
+| 11h entre jornadas; intervalo de 1h (>6h) ou 15 min (4h a 6h) | CLT arts. 66 e 71 |
+
+É uma ferramenta de apoio. Confirme com o RH e com a convenção coletiva do sindicato local.
+
+## Rodando
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm test         # testes do gerador e do verificador
+npm run build
+```
+
+Sem variáveis de ambiente, tudo fica salvo no aparelho (localStorage).
+
+### Supabase (opcional)
+
+1. Crie um projeto no Supabase.
+2. Rode `supabase/migrations/20261129000000_workspaces.sql` (tabela `workspaces` com RLS por usuário e Realtime).
+3. Em Authentication, ative login por e-mail (magic link) e adicione a URL do app em Redirect URLs.
+4. Defina `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+
+### Assistente (opcional)
+
+Defina `AI_GATEWAY_API_KEY` e `NEXT_PUBLIC_AI_ENABLED=1`. O modelo padrão é pequeno e barato; troque com `AI_MODEL`.
+
+### Deploy
+
+Importe o repositório na Vercel (framework Next.js) e configure as variáveis acima.
+
+## Estrutura
+
+- `src/lib/rules.ts`: regras legais e verificador
+- `src/lib/generator.ts`: gerador da escala 5x2
+- `src/lib/export.ts`: Excel, PDF, WhatsApp e e-mail
+- `src/lib/store.tsx`: dados locais + sincronização Supabase
+- `src/app/*`: telas (Painel, Escala, Equipe, Regras, Ajustes)
