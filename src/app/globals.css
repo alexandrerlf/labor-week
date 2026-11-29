@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans-app);
+  --font-mono: var(--font-geist-mono);
+  --color-ink-950: #060f1f;
+  --color-ink-900: #0b1b33;
+  --color-ink-800: #13284a;
+  --color-ink-700: #1f3a66;
+  --color-brand-600: #2453d6;
+  --color-brand-500: #3366ff;
+  --color-brand-50: #eef3ff;
+  --color-gold-500: #c9a34a;
+  --color-gold-100: #f6edd5;
+  --color-ok-600: #1e7a4c;
+  --color-ok-50: #e8f5ee;
+  --color-warn-600: #925e00;
+  --color-warn-50: #fff4de;
+  --color-bad-600: #b42318;
+  --color-bad-50: #fdeceb;
+  --color-canvas: #f5f7fb;
+  --color-line: #e4e8f0;
+}
+
+html, body { background: var(--color-canvas); color: #0f172a; }
+body { font-family: var(--font-sans-app), system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+.card { @apply rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-12px_rgba(16,24,40,0.08)]; }
+.label { @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500; }
+.input { @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10; }
+.tabular { font-variant-numeric: tabular-nums; }
+
+@media print {
+  aside, nav, .no-print { display: none !important; }
+  main { padding: 0 !important; }
+}

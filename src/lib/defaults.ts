@@ -1,0 +1,76 @@
+import { addDays, mondayOf, todayLocal } from "./dates";
+import { defaultShifts, uid } from "./generator";
+import { LEGAL } from "./rules";
+import type { Employee, Settings, Workspace } from "./types";
+
+export function defaultSettings(stable = false): Settings {
+  const openTime = "09:00";
+  const closeTime = "21:00";
+  return {
+    storeName: "Minha loja",
+    managerName: "",
+    weeklyLimit: !stable && todayLocal() >= LEGAL.phase2Start ? 40 : 42,
+    dailyLimit: 8,
+    openDays: [0, 1, 2, 3, 4, 5, 6],
+    openTime,
+    closeTime,
+    minStaff: [3, 3, 3, 3, 3, 4, 4],
+    shifts: defaultShifts(openTime, closeTime),
+    sundayEveryWeeks: 3,
+    womenFortnightlySunday: true,
+    preferConsecutiveOff: true,
+  };
+}
+
+export function newEmployee(partial: Partial<Employee> = {}): Employee {
+  return {
+    id: uid(),
+    name: "",
+    role: "Vendedor(a)",
+    gender: "F",
+    dailyHours: 8,
+    preferredOff: [],
+    preferredShift: "",
+    absences: [],
+    active: true,
+    ...partial,
+  };
+}
+
+export function demoEmployees(): Employee[] {
+  const base = mondayOf(todayLocal());
+  const people: [string, string, Employee["gender"], number][] = [
+    ["Ana Souza", "Vendedora", "F", 8],
+    ["Bruno Lima", "Vendedor", "M", 8],
+    ["Carla Mendes", "Caixa", "F", 8],
+    ["Diego Ferreira", "Estoquista", "M", 8],
+    ["Elaine Rocha", "Vendedora", "F", 6],
+    ["Fábio Nunes", "Vendedor", "M", 8],
+    ["Gabriela Alves", "Fiscal de caixa", "F", 8],
+    ["Henrique Costa", "Vendedor", "M", 6],
+  ];
+  return people.map(([name, role, gender, dailyHours], i) =>
+    newEmployee({
+      name,
+      role,
+      gender,
+      dailyHours,
+      preferredOff: i === 1 ? [3] : [],
+      absences:
+        i === 2
+          ? [{ id: uid(), type: "ferias", start: addDays(base, 14), end: addDays(base, 27) }]
+          : [],
+    }),
+  );
+}
+
+export function emptyWorkspace(stable = false): Workspace {
+  return {
+    version: 1,
+    settings: defaultSettings(stable),
+    employees: [],
+    schedules: [],
+    activeScheduleId: null,
+    updatedAt: stable ? "" : new Date().toISOString(),
+  };
+}
