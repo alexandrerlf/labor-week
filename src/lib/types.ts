@@ -14,7 +14,7 @@ export interface Absence {
 
 export type ShiftId = "abertura" | "intermediario" | "fechamento";
 /** Turnos especiais: horário fixo da pessoa e a semana do rodízio de fim do dia */
-export type CellShift = ShiftId | "fixo" | "rodizio";
+export type CellShift = ShiftId | "fixo" | "rodizio" | "feriado" | "dia";
 
 export interface Holiday {
   date: string; // YYYY-MM-DD
@@ -74,9 +74,21 @@ export interface Settings {
   /** Faixa coberta pelo rodízio semanal (ex.: 14:00–20:00) */
   lateShiftStart: string;
   lateShiftEnd: string;
-  /** Feriados: só esta quantidade de pessoas trabalha, em revezamento */
+  /** Horário diferente em dias específicos (ex.: sábado 08:00–18:00). Chave = dia da semana (0 = domingo). */
+  dayHours: Partial<Record<number, DayHours>>;
+  /** Feriados: um turno por pessoa escalada (ex.: 08:00–14:00 e 12:00–18:00), em revezamento */
   holidays: Holiday[];
-  holidayStaff: number;
+  holidayShifts: TimeWindow[];
+}
+
+export interface TimeWindow {
+  start: string; // HH:MM
+  end: string; // HH:MM
+}
+
+/** Horário especial de um dia da semana. Com `shifts`, quem trabalha no dia é dividido entre esses turnos. */
+export interface DayHours extends TimeWindow {
+  shifts?: TimeWindow[];
 }
 
 export type CellStatus = "trabalho" | "folga" | "ausencia" | "fechado" | "feriado";

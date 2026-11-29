@@ -22,8 +22,12 @@ export function defaultSettings(stable = false): Settings {
     preferConsecutiveOff: true,
     lateShiftStart: "14:00",
     lateShiftEnd: closeTime,
+    dayHours: {},
     holidays: [],
-    holidayStaff: 2,
+    holidayShifts: [
+      { start: "08:00", end: "14:00" },
+      { start: "12:00", end: "18:00" },
+    ],
   };
 }
 
@@ -81,9 +85,10 @@ export function emptyWorkspace(stable = false): Workspace {
 }
 
 /**
- * Modelo de setor com horário fixo por pessoa: funciona de segunda a sexta, das 8h às 20h.
+ * Modelo de setor com horário fixo por pessoa: segunda a sexta das 8h às 20h e sábado das 8h às 18h.
  * A faixa das 14h às 20h não tem ninguém fixo; quem "varia 1 semana no mês" entra no rodízio.
- * Em feriados trabalham 2 pessoas, em revezamento.
+ * Cada pessoa trabalha 5 dias e folga 2 (domingo + 1 dia escolhido pelo gerador).
+ * Em feriados trabalham 2 pessoas, em revezamento: uma das 8h às 14h e outra das 12h às 18h.
  */
 export function sectorTemplate(year: number): { settings: Partial<Settings>; employees: Employee[] } {
   const people: [string, string, string, boolean][] = [
@@ -100,14 +105,20 @@ export function sectorTemplate(year: number): { settings: Partial<Settings>; emp
   const closeTime = "20:00";
   return {
     settings: {
-      openDays: [1, 2, 3, 4, 5],
+      openDays: [1, 2, 3, 4, 5, 6],
       openTime,
       closeTime,
-      minStaff: [0, 6, 6, 6, 6, 6, 0],
+      dayHours: {
+        6: { start: "08:00", end: "18:00", shifts: [{ start: "08:00", end: "14:00" }, { start: "12:00", end: "18:00" }] },
+      },
+      minStaff: [0, 6, 6, 6, 6, 6, 4],
       shifts: defaultShifts(openTime, closeTime),
       lateShiftStart: "14:00",
       lateShiftEnd: closeTime,
-      holidayStaff: 2,
+      holidayShifts: [
+        { start: "08:00", end: "14:00" },
+        { start: "12:00", end: "18:00" },
+      ],
       holidays: [...nationalHolidays(year), ...nationalHolidays(year + 1)],
     },
     employees: people.map(([name, fixedStart, fixedEnd, rotatesLate]) =>

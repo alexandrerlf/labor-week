@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSchedule } from "../generator";
-import { validate } from "../rules";
+import { newViolations, validate } from "../rules";
 import { defaultSettings, sectorTemplate } from "../defaults";
 import { addDays, range, weekday } from "../dates";
 import { holidayRoster, lateCoverFor, monthSpan, nationalHolidays } from "../rotation";
@@ -21,14 +21,34 @@ describe("setor com horário fixo", () => {
     expect(v.filter((x) => x.code === "faixa_descoberta")).toEqual([]);
   });
 
-  it("cada pessoa trabalha no horário fixo, folga sábado e domingo (2 folgas)", () => {
+  it("nova regra: todo mundo folga exatamente 2 dias por semana (domingo + 1), com o sábado aberto", () => {
+    const { settings, employees } = setor();
+    const { startDate, weeks } = monthSpan("2027-05");
+    const s = generateSchedule(employees, settings, { startDate, weeks });
+    for (const e of employees) {
+      for (let w = 0; w < weeks; w++) {
+        const days = range(addDays(startDate, w * 7), 7);
+        const work = days.filter((d) => s.assignments[e.id][d].status === "trabalho");
+        expect(work).toHaveLength(5);
+        expect(s.assignments[e.id][days[6]].status).not.toBe("trabalho"); // domingo
+      }
+    }
+    // o sábado tem gente e ninguém passa das 18h
+    const holidays = new Set(settings.holidays.map((h) => h.date));
+    for (const sat of range(startDate, weeks * 7).filter((d) => weekday(d) === 6 && !holidays.has(d))) {
+      const on = employees.map((e) => s.assignments[e.id][sat]).filter((c) => c.status === "trabalho");
+      expect(on.length).toBeGreaterThanOrEqual(settings.minStaff[6]);
+      for (const c of on) expect(c.end! <= "18:00").toBe(true);
+    }
+  });
+
+  it("quem não está no rodízio trabalha sempre no horário fixo", () => {
     const { settings, employees } = setor();
     const s = generateSchedule(employees, settings, { startDate: "2027-05-03", weeks: 4 });
     const helena = employees.find((e) => e.name === "Helena")!;
     for (const d of range("2027-05-03", 28)) {
       const c = s.assignments[helena.id][d];
-      if (weekday(d) === 0 || weekday(d) === 6) expect(c.status).not.toBe("trabalho");
-      else expect(c).toMatchObject({ status: "trabalho", start: "08:00", end: "14:00", hours: 6 });
+      if (c.status === "trabalho") expect(c).toMatchObject({ start: "08:00", end: "14:00", hours: 6 });
     }
   });
 
@@ -38,6 +58,7 @@ describe("setor com horário fixo", () => {
     const seen = new Set<string>();
     for (let w = 0; w < 5; w++) {
       const days = range(addDays("2027-05-03", w * 7), 5);
+      // seg a sex a pessoa do rodízio fecha o setor (a folga dela cai no sábado para não deixar 19h–20h vazio)
       const late = employees.filter((e) => days.every((d) => s.assignments[e.id][d].shift === "rodizio"));
       expect(late).toHaveLength(1);
       expect(late[0].rotatesLate).toBe(true);
@@ -86,6 +107,7 @@ describe("setor com horário fixo", () => {
     const off = employees.filter((e) => s.assignments[e.id][tiradentes].status === "feriado");
     expect(on).toHaveLength(2);
     expect(off).toHaveLength(6);
+    expect(on.map((e) => `${s.assignments[e.id][tiradentes].start}-${s.assignments[e.id][tiradentes].end}`).sort()).toEqual(["08:00-14:00", "12:00-18:00"]);
     expect(validate(s, employees, settings).filter((x) => x.severity === "erro")).toEqual([]);
   });
 
@@ -99,12 +121,32 @@ describe("setor com horário fixo", () => {
     for (const e of employees) e.rotatesLate = false;
     const s = generateSchedule(employees, settings, { startDate: "2027-05-03", weeks: 1 });
     const gaps = validate(s, employees, settings).filter((x) => x.code === "faixa_descoberta");
-    expect(gaps).toHaveLength(5);
-    expect(gaps[0].message).toContain("19:00 às 20:00");
+    expect(gaps.length).toBeGreaterThanOrEqual(5);
+    expect(gaps.some((g) => g.message.includes("às 20:00"))).toBe(true);
   });
 
   it("monthSpan cobre o mês inteiro em semanas de segunda a domingo", () => {
     expect(monthSpan("2027-03")).toMatchObject({ startDate: "2027-03-01", weeks: 5 });
     expect(monthSpan("2026-12")).toMatchObject({ startDate: "2026-11-30", weeks: 5 });
+  });
+
+  it("os 12 meses de 2027 saem sem nenhum problema (folgas, sábado, feriados, rodízio e cobertura)", () => {
+    const { settings, employees } = setor();
+    for (let m = 1; m <= 12; m++) {
+      const span = monthSpan(`2027-${String(m).padStart(2, "0")}`);
+      const s = generateSchedule(employees, settings, span);
+      expect(validate(s, employees, settings).map((v) => `${m}: ${v.message}`)).toEqual([]);
+    }
+  });
+
+  it("alteração manual que tira uma folga gera aviso da regra das 2 folgas", () => {
+    const { settings, employees } = setor();
+    const s = generateSchedule(employees, settings, { startDate: "2027-05-03", weeks: 1 });
+    const before = validate(s, employees, settings);
+    const e = employees[0];
+    const folga = range("2027-05-03", 6).find((d) => s.assignments[e.id][d].status === "folga")!;
+    s.assignments[e.id][folga] = { status: "trabalho", start: "08:00", end: "14:00", hours: 6, locked: true };
+    const added = newViolations(before, validate(s, employees, settings));
+    expect(added.map((v) => v.code)).toEqual(expect.arrayContaining(["mais_de_5_dias", "duas_folgas"]));
   });
 });

@@ -31,6 +31,26 @@ export function endTime(start: string, hours: number): string {
   return fromMinutes(toMinutes(start) + Math.round(hours * 60) + breakMinutes(hours));
 }
 
+/** Horário de funcionamento do dia (considera o horário especial do dia da semana, ex.: sábado) */
+export function dayWindow(settings: Settings, date: string): { open: string; close: string } {
+  const special = settings.dayHours?.[weekday(date)];
+  return special ? { open: special.start, close: special.end } : { open: settings.openTime, close: settings.closeTime };
+}
+
+/** Encaixa uma faixa no horário do dia mantendo a duração (ex.: 13–19h num sábado que fecha às 18h vira 12–18h) */
+export function fitWindow(start: string, end: string, open: string, close: string): { start: string; end: string } {
+  const o = toMinutes(open);
+  const c = toMinutes(close);
+  let a = toMinutes(start);
+  let b = toMinutes(end);
+  if (b <= a) b += 1440;
+  const len = b - a;
+  if (c <= o) return { start, end };
+  if (b > c) { b = c; a = Math.max(o, c - len); }
+  if (a < o) { a = o; b = Math.min(c, o + len); }
+  return { start: fromMinutes(a), end: fromMinutes(b) };
+}
+
 export function absenceOn(emp: Employee, date: string): Absence | undefined {
   return emp.absences.find((a) => inRange(date, a.start, a.end));
 }
@@ -137,7 +157,7 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
     if (!settings.openDays.includes(wdIdx)) continue;
     const working = active.filter((e) => isWork(s.assignments[e.id]?.[d]));
     const holiday = holidays.get(d);
-    const min = holiday !== undefined ? settings.holidayStaff : (settings.minStaff[wdIdx] ?? 0);
+    const min = holiday !== undefined ? settings.holidayShifts.length : (settings.minStaff[wdIdx] ?? 0);
     if (working.length < min) {
       out.push({ severity: "alerta", code: "cobertura", date: d,
         message: holiday !== undefined
@@ -146,7 +166,8 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
     }
     if (holiday !== undefined || working.length === 0) continue;
     // faixas do horário de funcionamento sem ninguém (ex.: 19h às 20h sem o rodízio)
-    for (const [from, to] of coverageGaps(working.map((e) => s.assignments[e.id][d]), settings.openTime, settings.closeTime)) {
+    const win = dayWindow(settings, d);
+    for (const [from, to] of coverageGaps(working.map((e) => s.assignments[e.id][d]), win.open, win.close)) {
       out.push({ severity: "alerta", code: "faixa_descoberta", date: d,
         message: `${brDate(d)}: ninguém escalado(a) das ${fromMinutes(from)} às ${fromMinutes(to)}.` });
     }
@@ -154,6 +175,16 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
 
   const order = { erro: 0, alerta: 1, info: 2 } as const;
   return out.sort((a, b) => order[a.severity] - order[b.severity] || (a.date ?? "").localeCompare(b.date ?? ""));
+}
+
+export function violationKey(v: Violation): string {
+  return `${v.code}|${v.employeeId ?? ""}|${v.date ?? ""}`;
+}
+
+/** Problemas que existem em `after` e não existiam em `before` (usado para avisar o gestor ao editar à mão) */
+export function newViolations(before: Violation[], after: Violation[]): Violation[] {
+  const seen = new Set(before.map(violationKey));
+  return after.filter((v) => !seen.has(violationKey(v)));
 }
 
 /** Faixas [início, fim) em minutos dentro do expediente que nenhuma célula cobre */

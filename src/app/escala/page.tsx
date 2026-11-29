@@ -9,13 +9,14 @@ import { Avatar, Badge, Button, Card, EmptyState, Modal, PageHeader, Segmented }
 import { addDays, brDate, brShort, hoursLabel, mondayOf, todayLocal, WEEKDAY_SHORT, weekday } from "@/lib/dates";
 import { download, exportExcel, exportPdf, mailtoUrl, scheduleText, shareFile, whatsappUrl, cellText } from "@/lib/export";
 import { generateSchedule } from "@/lib/generator";
-import { cellHours, endTime, LEGAL } from "@/lib/rules";
+import { cellHours, endTime, LEGAL, newViolations, validate } from "@/lib/rules";
 import { hasFixedHours, monthSpan, windowHours } from "@/lib/rotation";
 import { useStore } from "@/lib/store";
 import { useActiveSchedule } from "@/lib/useSchedule";
-import type { Cell, Employee, Schedule } from "@/lib/types";
+import type { Cell, Employee, Schedule, Violation } from "@/lib/types";
 
 const AI_ENABLED = process.env.NEXT_PUBLIC_AI_ENABLED === "1";
+const MAX_SCHEDULES = 48;
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 export default function EscalaPage() {
@@ -36,6 +37,7 @@ export default function EscalaPage() {
   const [editCell, setEditCell] = useState<{ e: Employee; d: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [ai, setAi] = useState<string | null>(null);
+  const [warning, setWarning] = useState<{ items: Violation[]; undo: () => void } | null>(null);
 
   const employees = ws.employees.filter((e) => e.active);
 
@@ -47,22 +49,34 @@ export default function EscalaPage() {
       startDate: span.startDate,
       weeks: span.weeks,
       name,
-      previous: schedule && schedule.startDate === span.startDate ? schedule : null,
+      // reaproveita a escala salva desse período: os ajustes manuais (travados) são mantidos
+      previous: ws.schedules.find((x) => x.startDate === span.startDate && x.weeks === span.weeks) ?? null,
     });
-    update((w) => ({ ...w, schedules: [s, ...w.schedules.filter((x) => x.id !== s.id)].slice(0, 12), activeScheduleId: s.id }));
+    update((w) => ({ ...w, schedules: [s, ...w.schedules.filter((x) => x.id !== s.id)].slice(0, MAX_SCHEDULES), activeScheduleId: s.id }));
+    setWeek(0);
+  };
+
+  const openSchedule = (id: string) => {
+    update((w) => ({ ...w, activeScheduleId: id }));
     setWeek(0);
   };
 
   const setCell = (empId: string, d: string, cell: Cell | null) => {
     if (!schedule) return;
-    update((w) => ({
-      ...w,
-      schedules: w.schedules.map((s) =>
-        s.id !== schedule.id
-          ? s
-          : { ...s, updatedAt: new Date().toISOString(), assignments: { ...s.assignments, [empId]: { ...s.assignments[empId], [d]: cell ?? { ...s.assignments[empId][d], locked: false } } } },
-      ),
-    }));
+    const prevCell = schedule.assignments[empId]?.[d];
+    const nextCell = cell ?? { ...prevCell, locked: false };
+    const write = (c: Cell | undefined) =>
+      update((w) => ({
+        ...w,
+        schedules: w.schedules.map((s) =>
+          s.id !== schedule.id ? s : { ...s, updatedAt: new Date().toISOString(), assignments: { ...s.assignments, [empId]: { ...s.assignments[empId], [d]: c! } } },
+        ),
+      }));
+    write(nextCell);
+    // avisa na hora se a mudança quebrou alguma regra (ex.: 2 folgas na semana)
+    const after = { ...schedule, assignments: { ...schedule.assignments, [empId]: { ...schedule.assignments[empId], [d]: nextCell } } };
+    const added = newViolations(violations, validate(after, ws.employees, ws.settings));
+    if (added.length) setWarning({ items: added, undo: () => write(prevCell) });
   };
 
   const run = async (key: string, fn: () => Promise<void>) => {
@@ -110,7 +124,17 @@ export default function EscalaPage() {
           {mode === "mes" ? (
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-slate-600">Mês</span>
-              <input type="month" className="input md:w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+              <input
+                type="month"
+                className="input md:w-44"
+                value={month}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  setMonth(e.target.value);
+                  const saved = ws.schedules.find((x) => x.startDate === monthSpan(e.target.value).startDate);
+                  if (saved) openSchedule(saved.id);
+                }}
+              />
             </label>
           ) : (
             <>
@@ -129,6 +153,16 @@ export default function EscalaPage() {
           <Button variant="gold" icon={<Wand2 size={16} />} onClick={generate} className="md:ml-1">
             {schedule ? "Gerar novamente" : "Gerar escala automática"}
           </Button>
+          {ws.schedules.length > 1 && (
+            <label className="block md:ml-auto">
+              <span className="mb-1.5 block text-xs font-medium text-slate-600">Escalas salvas</span>
+              <select className="input md:w-60" value={schedule?.id ?? ""} onChange={(e) => openSchedule(e.target.value)}>
+                {[...ws.schedules].sort((a, b) => b.startDate.localeCompare(a.startDate)).map((x) => (
+                  <option key={x.id} value={x.id}>{x.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
           {(mode === "mes" ? `${month}-07` : addDays(start, 6)) < LEGAL.phase1Start && <span className="text-xs text-warn-600">A EC 141 vale a partir de {brDate(LEGAL.phase1Start)}. Antes disso, a regra antiga (44h, 6x1) ainda é permitida.</span>}
         </div>
       </Card>
@@ -176,7 +210,7 @@ export default function EscalaPage() {
                       const open = ws.settings.openDays.includes(wd);
                       const count = employees.filter((e) => schedule.assignments[e.id]?.[d]?.status === "trabalho").length;
                       const holiday = ws.settings.holidays.find((h) => h.date === d);
-                      const min = holiday ? ws.settings.holidayStaff : (ws.settings.minStaff[wd] ?? 0);
+                      const min = holiday ? ws.settings.holidayShifts.length : (ws.settings.minStaff[wd] ?? 0);
                       return (
                         <th key={d} className={`px-2 py-3 text-center ${wd === 0 ? "bg-gold-100/40" : ""} ${holiday ? "bg-[#f3e8ff]/60" : ""}`} title={holiday?.name}>
                           <div className="text-xs font-semibold text-ink-900">{WEEKDAY_SHORT[wd]}</div>
@@ -264,6 +298,33 @@ export default function EscalaPage() {
           onSet={(c) => { setCell(editCell.e.id, editCell.d, c); setEditCell(null); }}
         />
       )}
+
+      {warning && (
+        <Modal
+          open
+          onClose={() => setWarning(null)}
+          title="Atenção: essa alteração quebra uma regra"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setWarning(null)}>Manter assim</Button>
+              <Button onClick={() => { warning.undo(); setWarning(null); }}>Desfazer alteração</Button>
+            </>
+          }
+        >
+          <div role="alert" className="space-y-2">
+            <p className="text-sm text-slate-600">A mudança foi salva, mas criou {warning.items.length === 1 ? "este problema" : "estes problemas"}:</p>
+            {warning.items.map((v, i) => (
+              <div key={i} className={`flex gap-2 rounded-xl px-3 py-2 text-sm leading-relaxed ${v.severity === "erro" ? "bg-bad-50 text-bad-600" : "bg-warn-50 text-warn-600"}`}>
+                <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+                <span>{v.message}</span>
+              </div>
+            ))}
+            {warning.items.some((v) => v.code === "duas_folgas" || v.code === "mais_de_5_dias") && (
+              <p className="text-xs text-slate-500">Regra: cada pessoa precisa de 2 folgas por semana. Para manter a mudança, dê folga em outro dia da mesma semana.</p>
+            )}
+          </div>
+        </Modal>
+      )}
     </>
   );
 }
@@ -279,6 +340,8 @@ function CellChip({ cell, onClick, error }: { cell?: Cell; onClick: () => void; 
         cell.shift === "abertura" ? "bg-brand-50 text-brand-600"
         : cell.shift === "fechamento" || cell.shift === "rodizio" ? "bg-ink-900 text-white"
         : cell.shift === "fixo" ? "bg-sky-50 text-sky-700"
+        : cell.shift === "feriado" ? "bg-[#7e22ce] text-white"
+        : cell.shift === "dia" ? "bg-teal-50 text-teal-700"
         : "bg-[#eef0ff] text-[#4338ca]";
       return (
         <button onClick={onClick} className={`${base} ${tone} hover:brightness-95${ring}`}>
@@ -344,6 +407,8 @@ function Legend() {
     ["bg-brand-50", "Abertura"],
     ["bg-[#eef0ff]", "Intermediário"],
     ["bg-ink-900", "Fechamento / rodízio fim do dia"],
+    ["bg-teal-50", "Turno do sábado"],
+    ["bg-[#7e22ce]", "Plantão de feriado"],
     ["bg-[#f3e8ff]", "Feriado (não escalado)"],
     ["bg-ok-50", "Folga (DSR)"],
     ["bg-warn-50", "Férias / ausência"],
@@ -360,9 +425,12 @@ function Legend() {
 function CellEditor({ employee, date, cell, onClose, onSet }: { employee: Employee; date: string; cell?: Cell; onClose: () => void; onSet: (c: Cell | null) => void }) {
   const { ws } = useStore();
   const hours = Math.min(employee.dailyHours, ws.settings.dailyLimit);
-  const special: { id: "fixo" | "rodizio"; label: string; start: string; end: string }[] = [];
+  const special: { id: "fixo" | "rodizio" | "feriado" | "dia"; label: string; start: string; end: string }[] = [];
   if (hasFixedHours(employee)) special.push({ id: "fixo", label: "Horário fixo", start: employee.fixedStart!, end: employee.fixedEnd! });
   if (ws.settings.lateShiftStart && ws.settings.lateShiftEnd) special.push({ id: "rodizio", label: "Rodízio fim do dia", start: ws.settings.lateShiftStart, end: ws.settings.lateShiftEnd });
+  const isHoliday = ws.settings.holidays.some((h) => h.date === date);
+  const dayShifts = isHoliday ? ws.settings.holidayShifts : (ws.settings.dayHours?.[weekday(date)]?.shifts ?? []);
+  special.unshift(...dayShifts.map((t) => ({ id: isHoliday ? ("feriado" as const) : ("dia" as const), label: isHoliday ? "Plantão de feriado" : "Turno do dia", start: t.start, end: t.end })));
   return (
     <Modal open onClose={onClose} title={`${employee.name.split(" ")[0]} · ${WEEKDAY_SHORT[weekday(date)]} ${brShort(date)}`}>
       <div className="space-y-2">
@@ -370,7 +438,7 @@ function CellEditor({ employee, date, cell, onClose, onSet }: { employee: Employ
         {special.map((s) => {
           const h = windowHours(s.start, s.end);
           return (
-            <button key={s.id} onClick={() => onSet({ status: "trabalho", shift: s.id, start: s.start, end: s.end, hours: h, locked: true })} className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition hover:border-ink-900 ${cell?.shift === s.id && cell.status === "trabalho" ? "border-ink-900 bg-slate-50" : "border-line"}`}>
+            <button key={`${s.id}-${s.start}-${s.end}`} onClick={() => onSet({ status: "trabalho", shift: s.id, start: s.start, end: s.end, hours: h, locked: true })} className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition hover:border-ink-900 ${cell?.status === "trabalho" && cell.start === s.start && cell.end === s.end ? "border-ink-900 bg-slate-50" : "border-line"}`}>
               <span className="font-medium text-ink-900">{s.label}</span>
               <span className="tabular text-slate-500">{s.start}–{s.end} · {hoursLabel(h)}</span>
             </button>

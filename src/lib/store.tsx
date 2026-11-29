@@ -7,6 +7,7 @@ import { getSupabase } from "./supabase";
 import type { Workspace } from "./types";
 
 const KEY = "escala-certa:workspace:v1";
+const BACKUP_KEY = "escala-certa:workspace:v1:anterior"; // cópia da versão anterior, caso a gravação falhe no meio
 
 type SyncState = "local" | "desconectado" | "sincronizando" | "sincronizado" | "erro";
 
@@ -16,6 +17,8 @@ interface StoreValue {
   update: (fn: (w: Workspace) => Workspace) => void;
   replace: (w: Workspace) => void;
   sync: SyncState;
+  /** Falha ao gravar no aparelho (ex.: armazenamento cheio). Os dados continuam na tela até salvar. */
+  saveError: boolean;
   session: Session | null;
   cloudEnabled: boolean;
   signIn: (email: string) => Promise<string | null>;
@@ -27,16 +30,32 @@ const STATIC_EMPTY: Workspace = { ...emptyWorkspace(true), updatedAt: "" };
 
 const Ctx = createContext<StoreValue | null>(null);
 
+function normalize(parsed: Workspace): Workspace {
+  const base = emptyWorkspace();
+  return { ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } };
+}
+
 function loadLocal(): Workspace {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Workspace;
-      const base = emptyWorkspace();
-      return { ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } };
-    }
-  } catch {}
+  for (const key of [KEY, BACKUP_KEY]) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) return normalize(JSON.parse(raw) as Workspace);
+    } catch {}
+  }
   return emptyWorkspace();
+}
+
+/** Grava no aparelho guardando a versão anterior. Retorna false se não conseguiu. */
+function saveLocal(w: Workspace): boolean {
+  try {
+    const raw = JSON.stringify(w);
+    const prev = localStorage.getItem(KEY);
+    if (prev && prev !== raw) localStorage.setItem(BACKUP_KEY, prev);
+    localStorage.setItem(KEY, raw);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -47,6 +66,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [sync, setSync] = useState<SyncState>(supabase ? "desconectado" : "local");
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastRemote = useRef<string>("");
+  const [saveError, setSaveError] = useState(false);
+  const wsRef = useRef(ws);
+  const pendingPush = useRef<(() => Promise<void>) | null>(null);
 
   // carrega do aparelho
   useEffect(() => {
@@ -55,10 +77,58 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setReady(true);
   }, []);
 
-  // salva no aparelho
+  // salva no aparelho a cada mudança
   useEffect(() => {
-    if (ready) localStorage.setItem(KEY, JSON.stringify(ws));
+    wsRef.current = ws;
+    if (!ready) return;
+    const ok = saveLocal(ws);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reflete o resultado da gravação
+    setSaveError(!ok);
   }, [ws, ready]);
+
+  // pede ao navegador para não apagar os dados do app quando faltar espaço
+  useEffect(() => {
+    navigator.storage?.persist?.().catch(() => {});
+  }, []);
+
+  // outra aba ou janela do app salvou: usa a versão mais nova
+  useEffect(() => {
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key !== KEY || !ev.newValue) return;
+      try {
+        const other = normalize(JSON.parse(ev.newValue) as Workspace);
+        setWs((local) => (other.updatedAt > local.updatedAt ? other : local));
+      } catch {}
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // ao fechar, trocar de aba ou minimizar: grava de novo e envia na hora o que faltava para a nuvem
+  useEffect(() => {
+    const flush = () => {
+      if (!ready) return;
+      setSaveError(!saveLocal(wsRef.current));
+      if (pendingPush.current) {
+        if (pushTimer.current) clearTimeout(pushTimer.current);
+        void pendingPush.current();
+      }
+    };
+    const onHide = () => document.visibilityState === "hidden" && flush();
+    const onBeforeUnload = (ev: BeforeUnloadEvent) => {
+      flush();
+      // se ainda há algo a caminho da nuvem, o navegador pergunta antes de fechar
+      if (pendingPush.current) ev.preventDefault();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [ready]);
 
   // sessão Supabase
   useEffect(() => {
@@ -105,15 +175,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!supabase || !session || !ready) return;
     if (ws.updatedAt === lastRemote.current) return;
     if (pushTimer.current) clearTimeout(pushTimer.current);
-    pushTimer.current = setTimeout(async () => {
+    const push = async () => {
+      if (pendingPush.current !== push) return;
       setSync("sincronizando");
-      lastRemote.current = ws.updatedAt;
       const { error } = await supabase
         .from("workspaces")
         .upsert({ owner_id: session.user.id, data: ws, updated_at: new Date().toISOString() }, { onConflict: "owner_id" });
-      setSync(error ? "erro" : "sincronizado");
-    }, 800);
+      if (error) return setSync("erro"); // fica pendente: tenta de novo ao voltar a internet ou na próxima mudança
+      lastRemote.current = ws.updatedAt;
+      if (pendingPush.current === push) pendingPush.current = null;
+      setSync("sincronizado");
+    };
+    pendingPush.current = push;
+    pushTimer.current = setTimeout(push, 800);
   }, [ws, supabase, session, ready]);
+
+  // internet voltou: envia o que ficou pendente
+  useEffect(() => {
+    const onOnline = () => pendingPush.current?.();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
 
   const update = useCallback((fn: (w: Workspace) => Workspace) => {
     setWs((w) => ({ ...fn(w), updatedAt: new Date().toISOString() }));
@@ -134,8 +216,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [supabase]);
 
   const value = useMemo<StoreValue>(
-    () => ({ ws, ready, update, replace, sync, session, cloudEnabled: !!supabase, signIn, signOut }),
-    [ws, ready, update, replace, sync, session, supabase, signIn, signOut],
+    () => ({ ws, ready, update, replace, sync, saveError, session, cloudEnabled: !!supabase, signIn, signOut }),
+    [ws, ready, update, replace, sync, saveError, session, supabase, signIn, signOut],
   );
   return (
     <Ctx.Provider value={value}>

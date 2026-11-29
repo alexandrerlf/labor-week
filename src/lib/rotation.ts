@@ -6,7 +6,7 @@ import type { Employee, Holiday, Settings } from "./types";
  * Rodízios do setor:
  *  - Fim do dia: quem tem `rotatesLate` cobre a faixa de fechamento (ex.: 14–20h) uma semana por vez,
  *    em ordem fixa e contínua entre os meses. Com 5 pessoas no rodízio, cada uma cobre cerca de 1 semana por mês.
- *  - Feriados: só `holidayStaff` pessoas trabalham; vão primeiro as que não trabalharam no feriado anterior
+ *  - Feriados: uma pessoa por turno de feriado (`holidayShifts`, ex.: 8–14h e 12–18h); vão primeiro as que não trabalharam no feriado anterior
  *    e as que trabalharam menos feriados.
  * Os dois cálculos dependem só das datas e do cadastro, então meses gerados separadamente continuam o rodízio.
  */
@@ -61,10 +61,15 @@ export function holidayRoster(employees: Employee[], settings: Settings): Holida
 
   holidays.forEach((h, n) => {
     const free = pool.filter((e) => !absenceOn(e, h.date));
+    // quem cobre o fim do dia nessa semana fica por último (num sábado, trabalhar o feriado tiraria a pessoa de um dia útil)
+    const late = lateCoverFor(employees, settings, h.date)?.id;
     const ranked = [...free].sort((a, b) => {
       const pa = previous.has(a.id) ? 1 : 0;
       const pb = previous.has(b.id) ? 1 : 0;
       if (pa !== pb) return pa - pb;
+      const ra = a.id === late ? 1 : 0;
+      const rb = b.id === late ? 1 : 0;
+      if (ra !== rb) return ra - rb;
       const ca = count[a.id] ?? 0;
       const cb = count[b.id] ?? 0;
       if (ca !== cb) return ca - cb;
@@ -76,7 +81,11 @@ export function holidayRoster(employees: Employee[], settings: Settings): Holida
       const ib = (pool.indexOf(b) - n + pool.length * 100) % pool.length;
       return ia - ib;
     });
-    const workers = ranked.slice(0, Math.max(0, settings.holidayStaff)).map((e) => e.id);
+    // quem começa mais cedo no dia a dia fica com o turno mais cedo do feriado
+    const workers = ranked
+      .slice(0, settings.holidayShifts.length)
+      .sort((a, b) => (a.fixedStart ?? "99").localeCompare(b.fixedStart ?? "99"))
+      .map((e) => e.id);
     for (const id of workers) {
       count[id] = (count[id] ?? 0) + 1;
       last[id] = h.date;
