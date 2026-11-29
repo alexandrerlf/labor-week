@@ -17,6 +17,7 @@ PWA para criar e gerenciar a escala do time de acordo com a **EC 141/2026** (fim
 - **Painel ao vivo**: quem trabalha hoje e quem está em turno agora, cobertura da semana, alertas e próximas férias. Com o Supabase ligado, sincroniza em tempo real entre celular e computador.
 - **Exportar e compartilhar**: Excel (uma aba por semana), PDF, WhatsApp, e-mail, compartilhamento nativo do celular e impressão.
 - **Guia "Regras 5x2"** com o que o gestor precisa garantir e as fontes.
+- **Tutorial e avisos do app**: tutorial na primeira visita (reabre em "Como usar"), convite para instalar o app com o que ele faz (botão "Instalar" no Android/Chrome e passo a passo no iPhone), aviso de sem internet e de nova versão.
 - **Assistente opcional (SLM)**: um modelo pequeno comenta a semana e sugere ajustes. O motor de regras continua sendo a fonte da verdade.
 
 ## Regras aplicadas
@@ -42,14 +43,16 @@ npm test         # testes do gerador e do verificador
 npm run build
 ```
 
-Sem variáveis de ambiente, tudo fica salvo no aparelho (localStorage).
+Tudo é salvo no aparelho (localStorage) e, com login, também na conta (Supabase).
 
-### Supabase (opcional)
+### Supabase (login e sincronização)
 
-1. Crie um projeto no Supabase.
-2. Rode `supabase/migrations/20261129000000_workspaces.sql` (tabela `workspaces` com RLS por usuário e Realtime).
-3. Em Authentication, ative login por e-mail (magic link) e adicione a URL do app em Redirect URLs.
-4. Defina `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+O app já aponta para o projeto `escala-certa` (URL e chave publishable em `src/lib/supabase.ts`; são públicas, os dados são protegidos por RLS). Variáveis `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` têm prioridade; `NEXT_PUBLIC_SUPABASE_URL=off` desliga a nuvem.
+
+1. Migrações em `supabase/migrations/` (tabela `workspaces` com RLS por usuário e Realtime). Já aplicadas no projeto.
+2. Login do gestor por **e-mail e senha** (sem envio de e-mail, então não precisa de SMTP). Crie a conta em Authentication → Users → Add user → Create new user, com senha e "Auto Confirm User", e desligue "Allow new users to sign up" em Authentication → Sign In / Providers. Para redefinir uma senha esquecida, use o mesmo painel; o gestor também troca a senha em Ajustes.
+
+No primeiro login num aparelho que já tem dados diferentes dos da conta, o app pergunta qual versão usar e guarda a outra como cópia.
 
 ### Assistente (opcional)
 

@@ -8,6 +8,8 @@ import type { Workspace } from "./types";
 
 const KEY = "escala-certa:workspace:v1";
 const BACKUP_KEY = "escala-certa:workspace:v1:anterior"; // cópia da versão anterior, caso a gravação falhe no meio
+const SYNC_USER_KEY = "escala-certa:conta-sincronizada"; // conta que já sincronizou neste aparelho
+const DISCARDED_KEY = "escala-certa:copia-descartada"; // versão não escolhida no primeiro login (para recuperar)
 
 type SyncState = "local" | "desconectado" | "sincronizando" | "sincronizado" | "erro";
 
@@ -19,9 +21,13 @@ interface StoreValue {
   sync: SyncState;
   /** Falha ao gravar no aparelho (ex.: armazenamento cheio). Os dados continuam na tela até salvar. */
   saveError: boolean;
+  /** Primeiro login neste aparelho com dados aqui e na nuvem: a pessoa escolhe qual versão usar */
+  cloudConflict: { remote: Workspace; local: Workspace } | null;
+  resolveConflict: (keep: "nuvem" | "aparelho") => void;
+  changePassword: (password: string) => Promise<string | null>;
   session: Session | null;
   cloudEnabled: boolean;
-  signIn: (email: string) => Promise<string | null>;
+  signIn: (email: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
 }
 
@@ -69,6 +75,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [saveError, setSaveError] = useState(false);
   const wsRef = useRef(ws);
   const pendingPush = useRef<(() => Promise<void>) | null>(null);
+  // só envia para a nuvem depois de ler o que já está lá (evita sobrescrever a escala de outro aparelho)
+  const [cloudReady, setCloudReady] = useState(false);
+  const cloudReadyRef = useRef(false);
+  const [cloudConflict, setCloudConflict] = useState<{ remote: Workspace; local: Workspace } | null>(null);
+  const [retry, setRetry] = useState(0);
+  const markCloudReady = useCallback((v: boolean) => {
+    cloudReadyRef.current = v;
+    setCloudReady(v);
+  }, []);
 
   // carrega do aparelho
   useEffect(() => {
@@ -146,19 +161,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSync("sincronizando");
       const { data, error } = await supabase.from("workspaces").select("data, updated_at").maybeSingle();
       if (cancelled) return;
-      if (error) return setSync("erro");
+      if (error) return setSync("erro"); // não envia nada até conseguir ler (tenta de novo quando a internet voltar)
+      const userId = session.user.id;
+      let syncedUser: string | null = null;
+      try { syncedUser = localStorage.getItem(SYNC_USER_KEY); } catch {}
       if (data?.data) {
-        const remote = data.data as Workspace;
-        setWs((local) => (remote.updatedAt > local.updatedAt ? remote : local));
+        const remote = normalize(data.data as Workspace);
         lastRemote.current = remote.updatedAt;
+        const local = wsRef.current;
+        const localEmpty = local.employees.length === 0 && local.schedules.length === 0;
+        if (syncedUser === userId) {
+          setWs((l) => (remote.updatedAt > l.updatedAt ? remote : l));
+        } else if (localEmpty) {
+          setWs(remote);
+        } else {
+          // dados diferentes aqui e na nuvem no primeiro login: pergunta antes de juntar
+          setCloudConflict({ remote, local });
+          setSync("sincronizado");
+          return;
+        }
       }
+      try { localStorage.setItem(SYNC_USER_KEY, userId); } catch {}
+      markCloudReady(true);
       setSync("sincronizado");
     })();
     const channel = supabase
       .channel("workspace-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "workspaces", filter: `owner_id=eq.${session.user.id}` }, (payload) => {
         const remote = (payload.new as { data?: Workspace })?.data;
-        if (remote && remote.updatedAt !== lastRemote.current) {
+        if (remote && cloudReadyRef.current && remote.updatedAt !== lastRemote.current) {
           lastRemote.current = remote.updatedAt;
           setWs((local) => (remote.updatedAt > local.updatedAt ? remote : local));
         }
@@ -166,13 +197,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .subscribe();
     return () => {
       cancelled = true;
+      markCloudReady(false); // troca de conta ou nova tentativa: volta a ler a nuvem antes de enviar
       supabase.removeChannel(channel);
     };
-  }, [supabase, session, ready]);
+  }, [supabase, session, ready, retry, markCloudReady]);
 
   // envia para a nuvem (com atraso para agrupar edições)
   useEffect(() => {
-    if (!supabase || !session || !ready) return;
+    if (!supabase || !session || !ready || !cloudReady) return;
     if (ws.updatedAt === lastRemote.current) return;
     if (pushTimer.current) clearTimeout(pushTimer.current);
     const push = async () => {
@@ -188,11 +220,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
     pendingPush.current = push;
     pushTimer.current = setTimeout(push, 800);
-  }, [ws, supabase, session, ready]);
+  }, [ws, supabase, session, ready, cloudReady]);
 
-  // internet voltou: envia o que ficou pendente
+  // internet voltou: envia o que ficou pendente (ou tenta ler a nuvem de novo, se não tinha conseguido)
   useEffect(() => {
-    const onOnline = () => pendingPush.current?.();
+    const onOnline = () => {
+      if (!cloudReadyRef.current) setRetry((n) => n + 1);
+      else pendingPush.current?.();
+    };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
   }, []);
@@ -202,22 +237,57 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const replace = useCallback((w: Workspace) => setWs({ ...w, updatedAt: new Date().toISOString() }), []);
 
+  // uso só do gestor: e-mail e senha, sem envio de e-mail. A conta é criada no painel do Supabase.
   const signIn = useCallback(
-    async (email: string) => {
+    async (email: string, password: string) => {
       if (!supabase) return "Nuvem não configurada.";
-      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } });
-      return error ? error.message : null;
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (!error) return null;
+      if (/invalid login credentials/i.test(error.message)) return "E-mail ou senha incorretos.";
+      if (/rate limit|too many/i.test(error.message)) return "Muitas tentativas. Espere alguns minutos e tente de novo.";
+      if (/fetch|network/i.test(error.message)) return "Sem conexão. Tente de novo quando a internet voltar.";
+      return error.message;
     },
     [supabase],
   );
+
+  const changePassword = useCallback(
+    async (password: string) => {
+      if (!supabase) return "Nuvem não configurada.";
+      const { error } = await supabase.auth.updateUser({ password });
+      if (!error) return null;
+      if (/weak|at least|characters/i.test(error.message)) return "Senha fraca: use pelo menos 8 caracteres, com letras e números.";
+      if (/same/i.test(error.message)) return "A nova senha precisa ser diferente da atual.";
+      return error.message;
+    },
+    [supabase],
+  );
+
+  const resolveConflict = useCallback(
+    (keep: "nuvem" | "aparelho") => {
+      if (!cloudConflict || !session) return;
+      const { remote, local } = cloudConflict;
+      try {
+        localStorage.setItem(DISCARDED_KEY, JSON.stringify(keep === "nuvem" ? local : remote));
+        localStorage.setItem(SYNC_USER_KEY, session.user.id);
+      } catch {}
+      // a versão escolhida vira a mais nova e é enviada para a nuvem
+      setWs({ ...(keep === "nuvem" ? remote : local), updatedAt: new Date().toISOString() });
+      setCloudConflict(null);
+      markCloudReady(true);
+    },
+    [cloudConflict, session, markCloudReady],
+  );
+
   const signOut = useCallback(async () => {
     await supabase?.auth.signOut();
+    markCloudReady(false);
     setSync("desconectado");
-  }, [supabase]);
+  }, [supabase, markCloudReady]);
 
   const value = useMemo<StoreValue>(
-    () => ({ ws, ready, update, replace, sync, saveError, session, cloudEnabled: !!supabase, signIn, signOut }),
-    [ws, ready, update, replace, sync, saveError, session, supabase, signIn, signOut],
+    () => ({ ws, ready, update, replace, sync, saveError, cloudConflict, resolveConflict, changePassword, session, cloudEnabled: !!supabase, signIn, signOut }),
+    [ws, ready, update, replace, sync, saveError, cloudConflict, resolveConflict, changePassword, session, supabase, signIn, signOut],
   );
   return (
     <Ctx.Provider value={value}>
