@@ -52,7 +52,8 @@ O app já aponta para o projeto `escala-certa` (URL e chave publishable em `src/
 1. Migrações em `supabase/migrations/` (tabela `workspaces` com RLS por usuário e Realtime). Já aplicadas no projeto.
 2. Authentication → URL Configuration: Site URL `https://labor-week.vercel.app` e Redirect URLs `https://labor-week.vercel.app/**` e `https://labor-week-*.vercel.app/**`.
 3. Authentication → Emails → Magic Link: inclua `{{ .Token }}` no texto para o login por código (necessário no app instalado no iPhone).
-4. Para enviar e-mail a qualquer pessoa, configure um SMTP próprio (o e-mail padrão do Supabase só entrega para membros da organização e tem limite baixo).
+4. Uso só do gestor: o login não cria contas (`shouldCreateUser: false`). Crie a conta do gestor em Authentication → Users → Add user → Create new user (com "Auto Confirm User") e desligue "Allow new users to sign up" em Authentication → Sign In / Providers.
+5. Para enviar e-mail a qualquer pessoa, configure um SMTP próprio (o e-mail padrão do Supabase só entrega para membros da organização e tem limite baixo).
 
 No primeiro login num aparelho que já tem dados diferentes dos da conta, o app pergunta qual versão usar e guarda a outra como cópia.
 

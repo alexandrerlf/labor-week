@@ -240,8 +240,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string) => {
       if (!supabase) return "Nuvem não configurada.";
-      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } });
-      return error ? error.message : null;
+      // uso só do gestor: o login não cria contas novas; a conta é criada no painel do Supabase
+      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin, shouldCreateUser: false } });
+      if (!error) return null;
+      if (/signups? not allowed|user not found/i.test(error.message)) return "Este e-mail não tem acesso ao app. Use o e-mail do gestor.";
+      if (/rate limit|security purposes/i.test(error.message)) return "Muitas tentativas. Espere alguns minutos e tente de novo.";
+      return error.message;
     },
     [supabase],
   );
