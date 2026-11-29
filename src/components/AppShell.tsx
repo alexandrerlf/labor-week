@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { CalendarRange, Cloud, CloudOff, LayoutDashboard, RefreshCw, Scale, Settings, Users } from "lucide-react";
+import { CalendarRange, Cloud, CloudOff, Download, HelpCircle, LayoutDashboard, RefreshCw, Scale, Settings, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { Onboarding, openTutorial } from "./Onboarding";
+import { openInstallHelp, PwaNotices } from "./PwaNotices";
 
 const NAV = [
   { href: "/", label: "Painel", icon: LayoutDashboard },
@@ -30,7 +32,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function SyncBadge() {
+function SyncBadge({ compact = false }: { compact?: boolean }) {
   const { sync, cloudEnabled, saveError } = useStore();
   if (saveError)
     return (
@@ -41,7 +43,7 @@ function SyncBadge() {
   if (!cloudEnabled || sync === "local")
     return (
       <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
-        <CloudOff size={13} /> Salvo neste aparelho
+        <CloudOff size={13} /> <span className={compact ? "sr-only" : ""}>Salvo neste aparelho</span>
       </span>
     );
   const map = {
@@ -53,7 +55,7 @@ function SyncBadge() {
   const m = map[sync as keyof typeof map];
   return (
     <Link href="/config" className="flex items-center gap-1.5 text-[11px] text-slate-300 hover:text-white">
-      {m.i} {m.t}
+      {m.i} <span className={compact ? "sr-only" : ""}>{m.t}</span>
     </Link>
   );
 }
@@ -94,6 +96,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
+        <div className="mt-6 flex flex-col gap-1">
+          <button onClick={openTutorial} className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white">
+            <HelpCircle size={17} /> Como usar
+          </button>
+          <button onClick={openInstallHelp} className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white">
+            <Download size={17} /> Instalar app
+          </button>
+        </div>
         <div className="mt-auto space-y-3 px-2">
           <SyncBadge />
           <div className="text-[10px] leading-relaxed text-slate-500">
@@ -105,10 +115,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between bg-ink-900 px-4 py-3 md:hidden">
           <Logo />
-          <SyncBadge />
+          <div className="flex items-center gap-1">
+            <SyncBadge compact />
+            <button onClick={openInstallHelp} className="rounded-lg p-2 text-slate-300 hover:text-white" aria-label="Instalar app"><Download size={18} /></button>
+            <button onClick={openTutorial} className="rounded-lg p-2 text-slate-300 hover:text-white" aria-label="Como usar"><HelpCircle size={18} /></button>
+          </div>
         </header>
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-10 md:pt-8">{children}</main>
       </div>
+
+      <Onboarding />
+      <PwaNotices />
 
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {NAV.map(({ href, label, icon: Icon }) => (

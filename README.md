@@ -17,6 +17,7 @@ PWA para criar e gerenciar a escala do time de acordo com a **EC 141/2026** (fim
 - **Painel ao vivo**: quem trabalha hoje e quem está em turno agora, cobertura da semana, alertas e próximas férias. Com o Supabase ligado, sincroniza em tempo real entre celular e computador.
 - **Exportar e compartilhar**: Excel (uma aba por semana), PDF, WhatsApp, e-mail, compartilhamento nativo do celular e impressão.
 - **Guia "Regras 5x2"** com o que o gestor precisa garantir e as fontes.
+- **Tutorial e avisos do app**: tutorial na primeira visita (reabre em "Como usar"), convite para instalar o app com o que ele faz (botão "Instalar" no Android/Chrome e passo a passo no iPhone), aviso de sem internet e de nova versão.
 - **Assistente opcional (SLM)**: um modelo pequeno comenta a semana e sugere ajustes. O motor de regras continua sendo a fonte da verdade.
 
 ## Regras aplicadas
