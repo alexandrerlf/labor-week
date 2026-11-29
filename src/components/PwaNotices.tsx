@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, Download, PlusSquare, RefreshCw, Share, WifiOff, X } from "lucide-react";
+import { BrandMark } from "./Brand";
 import { Button } from "./ui";
 import { TUTORIAL_CLOSED_EVENT, tutorialSeen } from "./Onboarding";
 
@@ -140,29 +141,27 @@ export function PwaNotices() {
     <>
       {showInstall && (
         <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-4 md:right-4 md:left-auto md:justify-end md:p-0">
-          <div role="dialog" aria-label="Instalar o app" className="card relative w-full max-w-md p-5 shadow-xl">
+          <div role="dialog" aria-label="Instalar o app" className="relative w-full max-w-md rounded-2xl border border-line bg-white p-5 shadow-[0_16px_40px_-12px_rgba(7,21,46,0.28)]">
             <button onClick={dismissInstall} className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-ink-900" aria-label="Agora não">
               <X size={16} />
             </button>
             <div className="flex items-start gap-3">
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#d8b55d] to-[#b98f33] text-ink-950">
-                <Download size={20} />
-              </div>
+              <BrandMark size={44} variant="icon" />
               <div className="min-w-0 pr-6">
                 <div className="font-semibold text-ink-900">Instale o Escala Certa</div>
                 <p className="mt-0.5 text-xs text-slate-500">Use como um aplicativo, direto da tela inicial.</p>
               </div>
             </div>
-            <ul className="mt-3 space-y-1.5 text-sm text-slate-600">
-              <li>• Abre com um toque, em tela cheia</li>
-              <li>• Funciona sem internet</li>
-              <li>• Escalas e ajustes ficam salvos no aparelho</li>
-              <li>• Compartilha a escala pelo WhatsApp e em PDF</li>
+            <ul className="mt-4 space-y-1.5 text-sm text-neutral-600">
+              <li className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-brand-500" />Abre com um toque, em tela cheia</li>
+              <li className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-brand-500" />Funciona sem internet</li>
+              <li className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-brand-500" />Escalas e ajustes ficam salvos no aparelho</li>
+              <li className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-brand-500" />Compartilha a escala pelo WhatsApp e em PDF</li>
             </ul>
             {deferred && (
               <div className="mt-4 flex justify-end gap-2">
                 <Button variant="ghost" onClick={dismissInstall}>Agora não</Button>
-                <Button variant="gold" icon={<Download size={16} />} onClick={install}>Instalar</Button>
+                <Button icon={<Download size={16} />} onClick={install}>Instalar</Button>
               </div>
             )}
             {!deferred && ios && (
@@ -188,10 +187,10 @@ export function PwaNotices() {
 
       {toast && (
         <div className="fixed inset-x-0 top-3 z-[70] flex justify-center px-3 md:top-4">
-          <div role="status" className="flex max-w-md items-center gap-3 rounded-2xl bg-ink-900 px-4 py-3 text-sm text-white shadow-xl">
-            {toast.kind === "offline" && <WifiOff size={16} className="shrink-0 text-gold-500" />}
-            {(toast.kind === "online" || toast.kind === "installed") && <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />}
-            {toast.kind === "update" && <RefreshCw size={16} className="shrink-0 text-gold-500" />}
+          <div role="status" className="flex max-w-md items-center gap-3 rounded-xl bg-ink-900 px-4 py-3 text-sm text-white shadow-[0_12px_32px_-12px_rgba(7,21,46,0.45)]">
+            {toast.kind === "offline" && <WifiOff size={16} className="shrink-0 text-brand-300" />}
+            {(toast.kind === "online" || toast.kind === "installed") && <CheckCircle2 size={16} className="shrink-0 text-[#4ADE80]" />}
+            {toast.kind === "update" && <RefreshCw size={16} className="shrink-0 text-brand-300" />}
             <span>{toast.text}</span>
             {toast.kind === "update" ? (
               <button onClick={() => location.reload()} className="ml-1 shrink-0 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-ink-900">Atualizar</button>

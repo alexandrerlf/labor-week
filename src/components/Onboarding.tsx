@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, CalendarRange, ChevronLeft, ChevronRight, Download, Settings, Share2, Sparkles, Users, Wand2 } from "lucide-react";
+import { BrandMark } from "./Brand";
 import { Button } from "./ui";
 
 /**
@@ -36,7 +37,7 @@ interface Step {
 const STEPS: Step[] = [
   {
     icon: <Sparkles size={26} />,
-    title: "Bem-vinda ao Escala Certa",
+    title: "Boas-vindas ao Escala Certa",
     text: (
       <>
         Aqui você monta a escala do mês em poucos toques. O app distribui as <b>2 folgas por semana</b>, cobre o
@@ -148,31 +149,35 @@ export function Onboarding() {
   const last = i === STEPS.length - 1;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink-950/50 backdrop-blur-sm md:items-center md:p-6">
-      <div role="dialog" aria-modal="true" aria-label="Tutorial" className="card w-full rounded-b-none md:max-w-md md:rounded-2xl">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink-950/45 md:items-center md:p-6">
+      <div role="dialog" aria-modal="true" aria-label="Tutorial" className="w-full overflow-hidden rounded-t-2xl border border-line bg-white shadow-[0_24px_48px_-12px_rgba(7,21,46,0.25)] md:max-w-md md:rounded-2xl">
         <div className="flex items-center justify-between px-5 pt-4">
-          <span className="label">Como usar · {i + 1} de {STEPS.length}</span>
-          <button onClick={close} className="text-xs font-medium text-slate-500 hover:text-ink-900">Pular</button>
+          <span className="text-[13px] font-medium text-neutral-600">Como usar <span className="num text-ink-900">{i + 1}/{STEPS.length}</span></span>
+          <button onClick={close} className="rounded-md px-1.5 py-1 text-[13px] font-semibold text-neutral-600 hover:text-ink-900">Pular</button>
         </div>
         <div className="px-6 pb-2 pt-5 text-center">
-          <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-ink-900 to-ink-700 text-gold-500">{step.icon}</div>
-          <h2 className="text-lg font-semibold text-ink-900">{step.title}</h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-600">{step.text}</p>
+          {i === 0 ? (
+            <BrandMark size={64} variant="icon" className="mx-auto mb-4" />
+          ) : (
+            <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600">{step.icon}</div>
+          )}
+          <h2 className="text-xl font-bold tracking-[-0.02em] text-ink-900">{step.title}</h2>
+          <p className="mx-auto mt-2 max-w-sm text-[15px] leading-relaxed text-neutral-600 [&_b]:font-semibold [&_b]:text-ink-900">{step.text}</p>
           {step.link && (
-            <Link href={step.link.href} onClick={close} className="mt-3 inline-block text-sm font-medium text-brand-600 underline">
+            <Link href={step.link.href} onClick={close} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700">
               {step.link.label}
             </Link>
           )}
         </div>
         <div className="flex justify-center gap-1.5 py-3" aria-hidden>
           {STEPS.map((_, k) => (
-            <span key={k} className={`h-1.5 rounded-full transition-all ${k === i ? "w-5 bg-ink-900" : "w-1.5 bg-slate-200"}`} />
+            <span key={k} className={`h-1.5 rounded-full transition-all ${k === i ? "w-5 bg-brand-600" : "w-1.5 bg-slate-200"}`} />
           ))}
         </div>
-        <div className="flex items-center justify-between gap-2 border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between gap-2 border-t border-line bg-surface-muted px-5 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <Button variant="ghost" disabled={i === 0} icon={<ChevronLeft size={16} />} onClick={() => setI(i - 1)}>Voltar</Button>
           {last ? (
-            <Button variant="gold" icon={<CalendarRange size={16} />} onClick={close}>Começar</Button>
+            <Button icon={<CalendarRange size={16} />} onClick={close}>Começar</Button>
           ) : (
             <Button onClick={() => setI(i + 1)}>Próximo <ChevronRight size={16} /></Button>
           )}

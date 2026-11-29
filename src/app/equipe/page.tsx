@@ -116,37 +116,37 @@ export default function EquipePage() {
         />
       ) : (
         <Card className="overflow-hidden">
-          <div className="flex items-center gap-3 border-b border-line px-5 py-3">
-            <Search size={16} className="text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou função" className="flex-1 bg-transparent text-sm outline-none" />
-            <span className="text-xs text-slate-400">{ws.employees.filter((e) => e.active).length} ativos</span>
+          <div className="flex items-center gap-3 border-b border-line px-4 py-2.5 md:px-5">
+            <Search size={16} className="text-slate-400" aria-hidden />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou função" aria-label="Buscar pessoa" className="h-9 flex-1 bg-transparent text-sm text-ink-900 outline-none placeholder:text-slate-400" />
+            <Badge tone="brand"><span className="num">{ws.employees.filter((e) => e.active).length}</span> ativos</Badge>
           </div>
           <div className="divide-y divide-line">
             {list.map((e) => {
               const current = e.absences.find((a) => today >= a.start && today <= a.end);
               const next = e.absences.filter((a) => a.start > today).sort((a, b) => a.start.localeCompare(b.start))[0];
               return (
-                <button key={e.id} onClick={() => setEditing(e)} className={`flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-slate-50 ${e.active ? "" : "opacity-50"}`}>
+                <button key={e.id} onClick={() => setEditing(e)} className={`group flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-surface-muted md:gap-4 md:px-5 ${e.active ? "" : "opacity-55"}`}>
                   <Avatar name={e.name} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-ink-900">{e.name}</span>
                       {!e.active && <Badge>Inativo</Badge>}
-                      {e.rotatesLate && <Badge tone="brand">Rodízio fim do dia</Badge>}
+                      {e.rotatesLate && <Badge tone="brand">Rodízio do fim do dia</Badge>}
                       {e.worksHolidays === false && <Badge>Sem feriados</Badge>}
                       {current && <Badge tone="warn">{absLabel(current.type)} até {brDate(current.end)}</Badge>}
                     </div>
-                    <div className="mt-0.5 text-xs text-slate-500">
-                      {e.role} · {hasFixedHours(e) ? `${e.fixedStart}–${e.fixedEnd}` : `${hoursLabel(e.dailyHours)}/dia`} · {hoursLabel(weekly(e))}/semana
+                    <div className="mt-0.5 text-[13px] text-neutral-600">
+                      {e.role} · {hasFixedHours(e) ? <span className="num">{e.fixedStart}–{e.fixedEnd}</span> : `${hoursLabel(e.dailyHours)}/dia`} · {hoursLabel(weekly(e))}/semana
                       {e.preferredOff.length > 0 && <> · prefere folga {e.preferredOff.map((d) => WEEKDAY_SHORT[d]).join(", ")}</>}
                     </div>
                   </div>
                   {next && !current && (
-                    <span className="hidden items-center gap-1 text-xs text-slate-500 md:flex">
+                    <span className="hidden items-center gap-1.5 text-xs text-neutral-600 md:flex">
                       <CalendarOff size={14} /> {absLabel(next.type)} em {brDate(next.start)}
                     </span>
                   )}
-                  <Pencil size={16} className="text-slate-300" />
+                  <Pencil size={16} className="text-slate-300 transition-colors group-hover:text-brand-600" />
                 </button>
               );
             })}
@@ -207,7 +207,7 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, onClose, onSave, o
       }
     >
       {restored && (
-        <p className="mb-4 rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-600">Recuperamos o que você estava preenchendo antes de a página fechar. Confira e salve.</p>
+        <p className="mb-4 rounded-lg bg-brand-50 px-3 py-2 text-[13px] text-brand-700">Recuperamos o que você estava preenchendo antes de a página fechar. Confira e salve.</p>
       )}
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Nome completo">
@@ -232,7 +232,7 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, onClose, onSave, o
               <input type="number" min={1} max={dailyLimit} step={0.5} className="input w-24" value={e.dailyHours} onChange={(x) => set("dailyHours", Number(x.target.value) || 1)} />
             )}
           </div>
-          {e.dailyHours > dailyLimit && <span className="mt-1 block text-[11px] text-bad-600">Acima do limite diário configurado ({hoursLabel(dailyLimit)}). O gerador vai limitar.</span>}
+          {e.dailyHours > dailyLimit && <span className="mt-1.5 block text-xs text-bad-600">Acima do limite diário configurado ({hoursLabel(dailyLimit)}). O gerador vai limitar.</span>}
         </Field>
         <Field label="Sexo" hint="Usado só para a regra de domingos: mulheres têm revezamento quinzenal (CLT art. 386).">
           <Segmented value={e.gender} onChange={(v) => set("gender", v)} options={[{ value: "F", label: "Feminino" }, { value: "M", label: "Masculino" }, { value: "O", label: "Outro" }]} />
@@ -240,7 +240,7 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, onClose, onSave, o
         <Field label="Folgas preferidas" hint="O gerador tenta dar folga nesses dias, se a cobertura permitir.">
           <div className="flex flex-wrap gap-1.5">
             {([1, 2, 3, 4, 5, 6, 0] as Weekday[]).map((d) => (
-              <button key={d} type="button" onClick={() => toggleDay(d)} className={`h-9 w-11 rounded-lg border text-xs font-medium transition ${e.preferredOff.includes(d) ? "border-ink-900 bg-ink-900 text-white" : "border-line bg-white text-slate-600 hover:border-slate-300"}`}>
+              <button key={d} type="button" onClick={() => toggleDay(d)} className={`h-9 w-11 rounded-lg border text-xs font-medium transition ${e.preferredOff.includes(d) ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-slate-600 hover:border-slate-300"}`}>
                 {WEEKDAY_SHORT[d]}
               </button>
             ))}
@@ -256,18 +256,18 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, onClose, onSave, o
         </Field>
         <Field label="Horário fixo (opcional)" hint="Preencha se a pessoa tem sempre o mesmo horário (ex.: 08:00 às 14:00). Substitui o turno.">
           <div className="flex items-center gap-2">
-            <input type="time" className="input" value={e.fixedStart ?? ""} onChange={(x) => set("fixedStart", x.target.value)} aria-label="Entrada" />
+            <input type="time" className="input min-w-0 flex-1" value={e.fixedStart ?? ""} onChange={(x) => set("fixedStart", x.target.value)} aria-label="Entrada" />
             <span className="text-xs text-slate-400">às</span>
-            <input type="time" className="input" value={e.fixedEnd ?? ""} onChange={(x) => set("fixedEnd", x.target.value)} aria-label="Saída" />
+            <input type="time" className="input min-w-0 flex-1" value={e.fixedEnd ?? ""} onChange={(x) => set("fixedEnd", x.target.value)} aria-label="Saída" />
           </div>
         </Field>
         <div className="space-y-2 pt-5">
-          <label className="flex items-start gap-2 text-sm text-slate-600">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink-900" checked={!!e.rotatesLate} onChange={(x) => set("rotatesLate", x.target.checked)} />
+          <label className="flex items-start gap-2 text-sm text-ink-900">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={!!e.rotatesLate} onChange={(x) => set("rotatesLate", x.target.checked)} />
             <span>Varia 1 semana no mês: entra no rodízio que cobre o fim do dia</span>
           </label>
-          <label className="flex items-start gap-2 text-sm text-slate-600">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink-900" checked={e.worksHolidays !== false} onChange={(x) => set("worksHolidays", x.target.checked)} />
+          <label className="flex items-start gap-2 text-sm text-ink-900">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={e.worksHolidays !== false} onChange={(x) => set("worksHolidays", x.target.checked)} />
             <span>Pode trabalhar em feriados (revezamento)</span>
           </label>
         </div>
@@ -279,17 +279,17 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, onClose, onSave, o
         </Field>
       </div>
 
-      <div className="mt-6 rounded-2xl border border-line bg-slate-50/60 p-4">
+      <div className="mt-6 rounded-xl border border-line bg-surface-muted p-4">
         <div className="mb-3 flex items-center justify-between">
           <div>
             <div className="text-sm font-semibold text-ink-900">Férias e ausências</div>
-            <div className="text-xs text-slate-500">Nesses dias a pessoa não entra na escala.</div>
+            <div className="text-xs text-neutral-600">Nesses dias a pessoa não entra na escala.</div>
           </div>
         </div>
         {e.absences.length > 0 && (
           <div className="mb-3 space-y-2">
             {[...e.absences].sort((a, b) => a.start.localeCompare(b.start)).map((a) => (
-              <div key={a.id} className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-sm">
+              <div key={a.id} className="flex items-center justify-between rounded-lg border border-line bg-white px-3 py-2 text-sm">
                 <span>
                   <Badge tone="warn" className="mr-2">{absLabel(a.type)}</Badge>
                   {brDate(a.start)} a {brDate(a.end)}
@@ -313,8 +313,8 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, onClose, onSave, o
         </div>
       </div>
 
-      <label className="mt-5 flex items-center gap-2 text-sm text-slate-600">
-        <input type="checkbox" checked={e.active} onChange={(x) => set("active", x.target.checked)} className="h-4 w-4 accent-ink-900" />
+      <label className="mt-5 flex items-center gap-2 text-sm text-ink-900">
+        <input type="checkbox" checked={e.active} onChange={(x) => set("active", x.target.checked)} className="h-4 w-4 accent-brand-600" />
         Ativo na escala
       </label>
     </Modal>

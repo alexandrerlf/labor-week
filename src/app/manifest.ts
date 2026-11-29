@@ -4,11 +4,11 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Escala Certa · Escala 5x2",
     short_name: "Escala Certa",
-    description: "Escala 5x2 do seu time, de acordo com a nova regra (EC 141/2026).",
+    description: "Organização que funciona. Sempre. Escala 5x2, folgas, rodízios e feriados do seu time.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f5f7fb",
-    theme_color: "#0b1b33",
+    background_color: "#F5F7FB",
+    theme_color: "#0B1F44",
     lang: "pt-BR",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

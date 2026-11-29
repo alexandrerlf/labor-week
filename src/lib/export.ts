@@ -57,13 +57,13 @@ export async function exportExcel(s: Schedule, employees: Employee[], settings: 
     });
     sheet.mergeCells(1, 1, 1, 10);
     sheet.getCell(1, 1).value = `${settings.storeName} · Escala 5x2 · ${brDate(wd[0])} a ${brDate(wd[6])}`;
-    sheet.getCell(1, 1).font = { bold: true, size: 14, color: { argb: "FF0B1B33" } };
+    sheet.getCell(1, 1).font = { bold: true, size: 14, color: { argb: "FF0B1F44" } };
     const header = ["Colaborador", "Função", ...wd.map((d) => `${WEEKDAY_SHORT[weekday(d)]} ${brShort(d)}`), "Horas"];
     const h = sheet.getRow(3);
     h.values = header;
     h.font = { bold: true, color: { argb: "FFFFFFFF" } };
     h.eachCell((c) => {
-      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0B1B33" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0B1F44" } };
       c.alignment = { horizontal: "center", vertical: "middle" };
     });
     rows(s, employees).forEach(({ e }, i) => {
@@ -75,9 +75,9 @@ export async function exportExcel(s: Schedule, employees: Employee[], settings: 
         const c = r.getCell(3 + j);
         c.alignment = { horizontal: "center" };
         const st = row[d]?.status;
-        const color = st === "folga" ? "FFE8F5EE" : st === "ausencia" ? "FFFFF4DE" : st === "feriado" ? "FFF3E8FF" : st === "fechado" ? "FFF1F3F6" : undefined;
+        const color = st === "folga" ? "FFFFFFFF" : st === "ausencia" ? "FFFFF7E6" : st === "feriado" ? "FFF1F5F9" : st === "fechado" ? "FFF8FAFC" : st === "trabalho" ? "FFEFF6FF" : undefined;
         if (color) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: color } };
-        if (st === "folga") c.font = { bold: true, color: { argb: "FF1E7A4C" } };
+        if (st === "folga") c.font = { bold: true, color: { argb: "FF64748B" } };
       });
     });
     sheet.columns.forEach((col, i) => (col.width = i === 0 ? 26 : i === 1 ? 18 : 14));
@@ -113,18 +113,18 @@ export async function exportPdf(s: Schedule, employees: Employee[], settings: Se
       body,
       styles: { fontSize: 8.5, halign: "center", valign: "middle", cellPadding: 5 },
       columnStyles: { 0: { halign: "left", cellWidth: 150 } },
-      headStyles: { fillColor: [11, 27, 51], textColor: 255 },
+      headStyles: { fillColor: [11, 31, 68], textColor: 255 },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       didParseCell: (data) => {
         if (data.section !== "body") return;
         const t = String(data.cell.raw ?? "");
         if (t === "FOLGA") {
-          data.cell.styles.fillColor = [232, 245, 238];
-          data.cell.styles.textColor = [30, 122, 76];
+          data.cell.styles.fillColor = [255, 255, 255];
+          data.cell.styles.textColor = [100, 116, 139];
           data.cell.styles.fontStyle = "bold";
         } else if (/FÉRIAS|ATESTADO|LICENÇA|AUSENTE|FOLGA EXTRA/.test(t)) {
-          data.cell.styles.fillColor = [255, 244, 222];
-          data.cell.styles.textColor = [146, 94, 0];
+          data.cell.styles.fillColor = [255, 247, 230];
+          data.cell.styles.textColor = [180, 83, 9];
         }
       },
     });

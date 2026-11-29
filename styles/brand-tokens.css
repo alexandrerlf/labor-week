@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans-app);
+  /* Horários e contagens usam a mesma família, com algarismos tabulares */
+  --font-mono: var(--font-sans-app);
+
+  /* Escala Certa — identidade visual */
+
+  /* Azul principal (navy): navegação, títulos fortes, fundos institucionais */
+  --color-ink-950: #061633;
+  --color-ink-900: #0B1F44;
+  --color-ink-800: #142E5C;
+  --color-ink-700: #1E3A6F;
+
+  /* Azuis de ação e da marca */
+  --color-brand-700: #0F5BD8; /* hover de botões */
+  --color-brand-600: #1C6EF2; /* botões, seleção, item ativo */
+  --color-brand-500: #3B82F6; /* Azul Destaque: links e elementos ativos */
+  --color-brand-400: #1E96FE; /* celeste da marca: "Certa", check e curva do símbolo */
+  --color-brand-300: #93C5FD; /* Azul Claro: detalhes */
+  --color-brand-100: #DBEAFE;
+  --color-brand-50: #EEF5FF;
+
+  /* Estados. -500 = cor da marca (preenchimentos, ícones); -600 = versão legível para texto */
+  --color-ok-500: #22C55E;
+  --color-ok-600: #15803D;
+  --color-ok-50: #ECFDF3;
+  --color-warn-500: #F59E0B;
+  --color-warn-600: #B45309;
+  --color-warn-50: #FFF7E6;
+  --color-bad-500: #EF4444;
+  --color-bad-600: #B91C1C;
+  --color-bad-50: #FEF2F2;
+
+  /* Neutros */
+  --color-neutral-600: #64748B;
+  --color-canvas: #F5F7FB;
+  --color-line: #E2E8F0;
+}

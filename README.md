@@ -62,6 +62,15 @@ Defina `AI_GATEWAY_API_KEY` e `NEXT_PUBLIC_AI_ENABLED=1`. O modelo padrão é pe
 
 Importe o repositório na Vercel (framework Next.js) e configure as variáveis acima.
 
+## Identidade visual
+
+O guia da marca está em `BRAND-GUIDELINES.md` ("Organização que funciona. Sempre."). `styles/brand-tokens.css` é a fonte única da paleta (importado por `src/app/globals.css`). Símbolos, ícones (principal, simplificado e monocromático) e assinaturas estão em `assets/`; os ícones do PWA em `public/icons/` são gerados a partir de `assets/escala-certa-icon.svg`.
+
+- Navy (`ink-900`) para estrutura e navegação; azul (`brand-600`) para ação e seleção; celeste (`brand-400`) na marca.
+- Verde, laranja e vermelho só para estados reais (conformidade, aviso, violação).
+- Plus Jakarta Sans em toda a interface; horários e contagens com algarismos tabulares (classe `.num`).
+- Componentes base em `src/components/ui.tsx`; marca em `src/components/Brand.tsx`.
+
 ## Estrutura
 
 - `src/lib/rules.ts`: regras legais e verificador
