@@ -38,7 +38,7 @@ export default function Painel() {
     const rows = employees.map((e) => ({ e, c: schedule?.assignments[e.id]?.[focusDay] }));
     return {
       working: rows.filter((r) => r.c?.status === "trabalho").sort((a, b) => (a.c!.start ?? "").localeCompare(b.c!.start ?? "")),
-      off: rows.filter((r) => r.c?.status === "folga"),
+      off: rows.filter((r) => r.c?.status === "folga" || r.c?.status === "feriado"),
       away: rows.filter((r) => r.c?.status === "ausencia"),
     };
   }, [employees, schedule, focusDay]);

@@ -13,6 +13,15 @@ export interface Absence {
 }
 
 export type ShiftId = "abertura" | "intermediario" | "fechamento";
+/** Turnos especiais: horário fixo da pessoa e a semana do rodízio de fim do dia */
+export type CellShift = ShiftId | "fixo" | "rodizio" | "feriado" | "dia";
+
+export type HolidayRegion = "manaus" | "nacional" | "nenhum";
+
+export interface Holiday {
+  date: string; // YYYY-MM-DD
+  name: string;
+}
 
 export interface Employee {
   id: string;
@@ -26,6 +35,13 @@ export interface Employee {
   /** Turno preferido; se vazio o gerador faz rodízio semanal */
   preferredShift?: ShiftId | "";
   absences: Absence[];
+  /** Horário fixo (ex.: 08:00–14:00). Quando preenchido, substitui os turnos da loja. */
+  fixedStart?: string;
+  fixedEnd?: string;
+  /** Entra no rodízio do fim do dia: 1 semana por vez cobre o horário de fechamento */
+  rotatesLate?: boolean;
+  /** Pode ser escalada em feriados (padrão: sim) */
+  worksHolidays?: boolean;
   active: boolean;
   phone?: string;
   email?: string;
@@ -57,13 +73,36 @@ export interface Settings {
   womenFortnightlySunday: boolean;
   /** Preferir as duas folgas em dias seguidos */
   preferConsecutiveOff: boolean;
+  /** Faixa coberta pelo rodízio semanal (ex.: 14:00–20:00) */
+  lateShiftStart: string;
+  lateShiftEnd: string;
+  /** Horário diferente em dias específicos (ex.: sábado 08:00–18:00). Chave = dia da semana (0 = domingo). */
+  dayHours: Partial<Record<number, DayHours>>;
+  /** Feriados: um turno por pessoa escalada (ex.: 08:00–14:00 e 12:00–18:00), em revezamento */
+  /** Calendário automático de feriados */
+  holidayRegion: HolidayRegion;
+  /** Feriados extras cadastrados à mão (ex.: ponte, feriado decretado no ano) */
+  holidays: Holiday[];
+  /** Datas de feriados automáticos que o gestor decidiu ignorar */
+  skippedHolidays: string[];
+  holidayShifts: TimeWindow[];
 }
 
-export type CellStatus = "trabalho" | "folga" | "ausencia" | "fechado";
+export interface TimeWindow {
+  start: string; // HH:MM
+  end: string; // HH:MM
+}
+
+/** Horário especial de um dia da semana. Com `shifts`, quem trabalha no dia é dividido entre esses turnos. */
+export interface DayHours extends TimeWindow {
+  shifts?: TimeWindow[];
+}
+
+export type CellStatus = "trabalho" | "folga" | "ausencia" | "fechado" | "feriado";
 
 export interface Cell {
   status: CellStatus;
-  shift?: ShiftId;
+  shift?: CellShift;
   start?: string;
   end?: string;
   hours?: number;

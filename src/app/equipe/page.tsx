@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarOff, Pencil, Plus, Search, Trash2, UserPlus, Users } from "lucide-react";
 import { Avatar, Badge, Button, Card, EmptyState, Field, Modal, PageHeader, Segmented } from "@/components/ui";
-import { demoEmployees, newEmployee } from "@/lib/defaults";
+import { demoEmployees, newEmployee, sectorTemplate } from "@/lib/defaults";
 import { brDate, hoursLabel, todayLocal, WEEKDAY_SHORT } from "@/lib/dates";
 import { uid } from "@/lib/generator";
+import { hasFixedHours, windowHours } from "@/lib/rotation";
 import { useStore } from "@/lib/store";
 import type { Absence, AbsenceType, Employee, Weekday } from "@/lib/types";
 
@@ -18,9 +19,39 @@ const ABS: { value: AbsenceType; label: string }[] = [
 ];
 const absLabel = (t: AbsenceType) => ABS.find((a) => a.value === t)?.label ?? t;
 
+// rascunho do formulário: se a página fechar no meio do cadastro, ele volta na próxima visita
+const DRAFT_KEY = "escala-certa:rascunho-pessoa";
+const readDraft = (): Employee | null => {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as Employee) : null;
+  } catch {
+    return null;
+  }
+};
+const writeDraft = (e: Employee | null) => {
+  try {
+    if (e) localStorage.setItem(DRAFT_KEY, JSON.stringify(e));
+    else localStorage.removeItem(DRAFT_KEY);
+  } catch {}
+};
+
 export default function EquipePage() {
   const { ws, update } = useStore();
   const [editing, setEditing] = useState<Employee | null>(null);
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const draft = readDraft();
+    if (!draft) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reabre o rascunho salvo no aparelho
+    setEditing(draft);
+    setRestored(true);
+  }, []);
+  const closeForm = () => {
+    writeDraft(null);
+    setRestored(false);
+    setEditing(null);
+  };
   const [q, setQ] = useState("");
   const today = todayLocal();
 
@@ -34,15 +65,21 @@ export default function EquipePage() {
       const exists = w.employees.some((x) => x.id === e.id);
       return { ...w, employees: exists ? w.employees.map((x) => (x.id === e.id ? e : x)) : [...w.employees, e] };
     });
-    setEditing(null);
+    closeForm();
   };
   const remove = (id: string) => {
     if (!confirm("Remover esta pessoa da equipe?")) return;
     update((w) => ({ ...w, employees: w.employees.filter((x) => x.id !== id) }));
-    setEditing(null);
+    closeForm();
   };
 
-  const weekly = (e: Employee) => Math.min(e.dailyHours, ws.settings.dailyLimit) * 5;
+  const daily = (e: Employee) => (hasFixedHours(e) ? windowHours(e.fixedStart!, e.fixedEnd!) : e.dailyHours);
+  const weekly = (e: Employee) => Math.min(daily(e), ws.settings.dailyLimit) * 5;
+  const loadSector = () => {
+    if (ws.employees.length && !confirm("Substituir a equipe e o horário de funcionamento pelo modelo do setor (8 pessoas, seg a sex, 8h às 20h)?")) return;
+    const t = sectorTemplate();
+    update((w) => ({ ...w, employees: t.employees, settings: { ...w.settings, ...t.settings } }));
+  };
 
   return (
     <>
@@ -52,6 +89,7 @@ export default function EquipePage() {
         subtitle="Cadastre cada pessoa com a jornada diária, folgas preferidas e ausências. O gerador usa esses dados para montar a escala 5x2."
         actions={
           <>
+            <Button variant="secondary" onClick={loadSector}>Modelo do setor (horário fixo)</Button>
             {ws.employees.length === 0 && (
               <Button variant="secondary" onClick={() => update((w) => ({ ...w, employees: demoEmployees() }))}>
                 Carregar time de exemplo
@@ -94,10 +132,12 @@ export default function EquipePage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-ink-900">{e.name}</span>
                       {!e.active && <Badge>Inativo</Badge>}
+                      {e.rotatesLate && <Badge tone="brand">Rodízio fim do dia</Badge>}
+                      {e.worksHolidays === false && <Badge>Sem feriados</Badge>}
                       {current && <Badge tone="warn">{absLabel(current.type)} até {brDate(current.end)}</Badge>}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500">
-                      {e.role} · {hoursLabel(e.dailyHours)}/dia · {hoursLabel(weekly(e))}/semana
+                      {e.role} · {hasFixedHours(e) ? `${e.fixedStart}–${e.fixedEnd}` : `${hoursLabel(e.dailyHours)}/dia`} · {hoursLabel(weekly(e))}/semana
                       {e.preferredOff.length > 0 && <> · prefere folga {e.preferredOff.map((d) => WEEKDAY_SHORT[d]).join(", ")}</>}
                     </div>
                   </div>
@@ -119,7 +159,8 @@ export default function EquipePage() {
           initial={editing}
           dailyLimit={ws.settings.dailyLimit}
           isNew={!ws.employees.some((x) => x.id === editing.id)}
-          onClose={() => setEditing(null)}
+          restored={restored}
+          onClose={closeForm}
           onSave={save}
           onDelete={() => remove(editing.id)}
         />
@@ -128,8 +169,16 @@ export default function EquipePage() {
   );
 }
 
-function EmployeeForm({ initial, isNew, dailyLimit, onClose, onSave, onDelete }: { initial: Employee; isNew: boolean; dailyLimit: number; onClose: () => void; onSave: (e: Employee) => void; onDelete: () => void }) {
+function EmployeeForm({ initial, isNew, dailyLimit, restored, onClose, onSave, onDelete }: { initial: Employee; isNew: boolean; dailyLimit: number; restored?: boolean; onClose: () => void; onSave: (e: Employee) => void; onDelete: () => void }) {
   const [e, setE] = useState<Employee>(initial);
+  const dirty = JSON.stringify(e) !== JSON.stringify(initial) || !!restored;
+  useEffect(() => {
+    if (dirty) writeDraft(e);
+  }, [e, dirty]);
+  const cancel = () => {
+    if (dirty && !confirm("Descartar as alterações desta pessoa?")) return;
+    onClose();
+  };
   const [abs, setAbs] = useState<Absence>({ id: uid(), type: "ferias", start: todayLocal(), end: todayLocal() });
   const set = <K extends keyof Employee>(k: K, v: Employee[K]) => setE((x) => ({ ...x, [k]: v }));
   const preset = [6, 8, 8.4].includes(e.dailyHours) ? e.dailyHours : -1;
@@ -139,16 +188,27 @@ function EmployeeForm({ initial, isNew, dailyLimit, onClose, onSave, onDelete }:
     <Modal
       open
       wide
-      onClose={onClose}
+      onClose={cancel}
       title={isNew ? "Nova pessoa" : `Editar ${initial.name}`}
       footer={
         <>
           {!isNew && <Button variant="danger" icon={<Trash2 size={15} />} onClick={onDelete} className="mr-auto">Remover</Button>}
-          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button disabled={!e.name.trim()} onClick={() => onSave({ ...e, name: e.name.trim() })}>Salvar</Button>
+          <Button variant="secondary" onClick={cancel}>Cancelar</Button>
+          <Button
+            disabled={!e.name.trim() || !!e.fixedStart !== !!e.fixedEnd}
+            onClick={() => {
+              const fixed = e.fixedStart && e.fixedEnd ? Math.min(windowHours(e.fixedStart, e.fixedEnd), dailyLimit) : null;
+              onSave({ ...e, name: e.name.trim(), dailyHours: fixed ?? e.dailyHours, fixedStart: e.fixedStart || undefined, fixedEnd: e.fixedEnd || undefined });
+            }}
+          >
+            Salvar
+          </Button>
         </>
       }
     >
+      {restored && (
+        <p className="mb-4 rounded-xl bg-brand-50 px-3 py-2 text-xs text-brand-600">Recuperamos o que você estava preenchendo antes de a página fechar. Confira e salve.</p>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Nome completo">
           <input autoFocus className="input" value={e.name} onChange={(x) => set("name", x.target.value)} placeholder="Ex.: Maria da Silva" />
@@ -194,6 +254,23 @@ function EmployeeForm({ initial, isNew, dailyLimit, onClose, onSave, onDelete }:
             <option value="fechamento">Fechamento</option>
           </select>
         </Field>
+        <Field label="Horário fixo (opcional)" hint="Preencha se a pessoa tem sempre o mesmo horário (ex.: 08:00 às 14:00). Substitui o turno.">
+          <div className="flex items-center gap-2">
+            <input type="time" className="input" value={e.fixedStart ?? ""} onChange={(x) => set("fixedStart", x.target.value)} aria-label="Entrada" />
+            <span className="text-xs text-slate-400">às</span>
+            <input type="time" className="input" value={e.fixedEnd ?? ""} onChange={(x) => set("fixedEnd", x.target.value)} aria-label="Saída" />
+          </div>
+        </Field>
+        <div className="space-y-2 pt-5">
+          <label className="flex items-start gap-2 text-sm text-slate-600">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink-900" checked={!!e.rotatesLate} onChange={(x) => set("rotatesLate", x.target.checked)} />
+            <span>Varia 1 semana no mês: entra no rodízio que cobre o fim do dia</span>
+          </label>
+          <label className="flex items-start gap-2 text-sm text-slate-600">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink-900" checked={e.worksHolidays !== false} onChange={(x) => set("worksHolidays", x.target.checked)} />
+            <span>Pode trabalhar em feriados (revezamento)</span>
+          </label>
+        </div>
         <Field label="WhatsApp (opcional)">
           <input className="input" inputMode="tel" value={e.phone ?? ""} onChange={(x) => set("phone", x.target.value)} placeholder="(92) 9 9999-9999" />
         </Field>

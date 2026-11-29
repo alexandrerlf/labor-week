@@ -31,7 +31,13 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 }
 
 function SyncBadge() {
-  const { sync, cloudEnabled } = useStore();
+  const { sync, cloudEnabled, saveError } = useStore();
+  if (saveError)
+    return (
+      <Link href="/config" className="flex items-center gap-1.5 text-[11px] font-semibold text-red-400">
+        <CloudOff size={13} /> Não foi possível salvar: baixe um backup
+      </Link>
+    );
   if (!cloudEnabled || sync === "local")
     return (
       <span className="flex items-center gap-1.5 text-[11px] text-slate-400">

@@ -1,14 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Cloud, Download, LogOut, RotateCcw, Upload } from "lucide-react";
+import { CalendarHeart, Cloud, Download, LogOut, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import { Badge, Button, Card, Field, PageHeader, Segmented } from "@/components/ui";
 import { emptyWorkspace } from "@/lib/defaults";
-import { WEEKDAY_SHORT } from "@/lib/dates";
+import { brDate, fromMinutes, todayLocal, toMinutes, WEEKDAY_SHORT, weekday } from "@/lib/dates";
 import { defaultShifts } from "@/lib/generator";
 import { LEGAL } from "@/lib/rules";
+import { holidayRoster } from "@/lib/rotation";
+import { allHolidays, REGIONS } from "@/lib/holidays";
 import { useStore } from "@/lib/store";
-import type { Settings, Weekday, Workspace } from "@/lib/types";
+import type { DayHours, Holiday, Settings, TimeWindow, Weekday, Workspace } from "@/lib/types";
 
 export default function ConfigPage() {
   const { ws, update, replace, cloudEnabled, session, signIn, signOut, sync } = useStore();
@@ -44,6 +46,7 @@ export default function ConfigPage() {
               })}
             </div>
           </Field>
+          <DayHoursEditor />
           <Field label="Turnos" hint="Início de cada turno. O fim é calculado pela jornada de cada pessoa + intervalo.">
             <div className="grid grid-cols-3 gap-2">
               {s.shifts.map((sh, i) => (
@@ -76,6 +79,8 @@ export default function ConfigPage() {
             <span>Preferir as duas folgas em dias seguidos</span>
           </label>
         </Card>
+
+        <SectorRotation />
 
         <Card className="space-y-4 p-6">
           <div className="flex items-center justify-between">
@@ -116,5 +121,189 @@ export default function ConfigPage() {
         </Card>
       </div>
     </>
+  );
+}
+
+function SectorRotation() {
+  const { ws, update } = useStore();
+  const s = ws.settings;
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => update((w) => ({ ...w, settings: { ...w.settings, [k]: v } }));
+  const today = todayLocal();
+  const year = Number(today.slice(0, 4));
+  const [draft, setDraft] = useState<Holiday>({ date: today, name: "" });
+  const rotating = ws.employees.filter((e) => e.active && e.rotatesLate);
+  const names = new Map(ws.employees.map((e) => [e.id, e.name.split(" ")[0]]));
+  const roster = holidayRoster(ws.employees, s);
+  const byDate = new Map(roster.map((r) => [r.holiday.date, r.workers]));
+  const [showAll, setShowAll] = useState(false);
+  const holidays = allHolidays(s);
+  const limit = `${year + 1}-12-31`;
+  const upcoming = holidays.filter((h) => h.date >= today && (showAll || h.date <= limit));
+  const skipped = [...(s.skippedHolidays ?? [])].filter((d) => d >= today).sort();
+  const addMany = (list: Holiday[]) => {
+    const known = new Set(holidays.map((h) => h.date));
+    const fresh = list.filter((h) => !known.has(h.date));
+    update((w) => ({
+      ...w,
+      settings: {
+        ...w.settings,
+        holidays: [...w.settings.holidays, ...fresh],
+        skippedHolidays: (w.settings.skippedHolidays ?? []).filter((d) => !list.some((h) => h.date === d)),
+      },
+    }));
+  };
+  const removeHoliday = (date: string, auto: boolean) =>
+    update((w) => ({
+      ...w,
+      settings: auto
+        ? { ...w.settings, skippedHolidays: [...(w.settings.skippedHolidays ?? []), date] }
+        : { ...w.settings, holidays: w.settings.holidays.filter((x) => x.date !== date) },
+    }));
+  const restore = (date: string) => set("skippedHolidays", (s.skippedHolidays ?? []).filter((d) => d !== date));
+
+  return (
+    <Card className="space-y-5 p-6 xl:col-span-2">
+      <div className="flex items-center gap-2 font-semibold text-ink-900"><CalendarHeart size={17} /> Rodízio do fim do dia e feriados</div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="space-y-3">
+          <Field label="Faixa coberta pelo rodízio" hint="Uma pessoa por semana sai do horário fixo e cobre esta faixa. Marque quem participa em Equipe (“varia 1 semana no mês”).">
+            <div className="flex items-center gap-2">
+              <input type="time" className="input" value={s.lateShiftStart} onChange={(e) => set("lateShiftStart", e.target.value)} aria-label="Início do rodízio" />
+              <span className="text-xs text-slate-400">às</span>
+              <input type="time" className="input" value={s.lateShiftEnd} onChange={(e) => set("lateShiftEnd", e.target.value)} aria-label="Fim do rodízio" />
+            </div>
+          </Field>
+          <p className="text-xs text-slate-500">
+            {rotating.length === 0
+              ? "Ninguém marcado no rodízio ainda."
+              : <>No rodízio ({rotating.length}): {rotating.map((e) => e.name.split(" ")[0]).join(" → ")}. A ordem continua de um mês para o outro; quem está de férias na semana passa a vez.</>}
+          </p>
+          <Field label={`Turnos do feriado (${s.holidayShifts.length} pessoa${s.holidayShifts.length === 1 ? "" : "s"})`} hint="Uma pessoa por turno. Revezamento: quem trabalhou no feriado anterior folga no próximo; depois, quem trabalhou menos feriados.">
+            <WindowsEditor value={s.holidayShifts} onChange={(v) => set("holidayShifts", v)} />
+          </Field>
+        </div>
+
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-600">Feriados automáticos</span>
+            <select className="input w-auto py-1.5 text-xs" value={s.holidayRegion ?? "manaus"} onChange={(e) => set("holidayRegion", e.target.value as Settings["holidayRegion"])} aria-label="Calendário de feriados">
+              {REGIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
+          </div>
+          <p className="mb-2 text-[11px] text-slate-500">
+            O app calcula sozinho os feriados de todos os anos (inclusive a Sexta-feira Santa). Acrescente abaixo os decretados no ano (ex.: ponte, Carnaval se o setor fechar).
+          </p>
+          <div className="mb-2 grid grid-cols-[auto_1fr_auto] gap-2">
+            <input type="date" className="input" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} aria-label="Data do feriado" />
+            <input className="input" placeholder="Nome (ex.: Aniversário da cidade)" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            <Button variant="secondary" icon={<Plus size={15} />} disabled={!draft.date} onClick={() => { addMany([{ date: draft.date, name: draft.name.trim() || "Feriado" }]); setDraft({ ...draft, name: "" }); }} aria-label="Adicionar feriado" />
+          </div>
+          <div className="max-h-72 divide-y divide-line overflow-y-auto rounded-xl border border-line">
+            {upcoming.length === 0 && <p className="px-3 py-3 text-xs text-slate-500">Nenhum feriado futuro cadastrado.</p>}
+            {upcoming.map((h) => {
+              const workers = byDate.get(h.date);
+              const auto = "auto" in h && h.auto;
+              return (
+                <div key={h.date} className="flex items-center gap-3 px-3 py-2 text-sm">
+                  <span className="tabular w-24 shrink-0 text-slate-500">{WEEKDAY_SHORT[weekday(h.date)]} {brDate(h.date).slice(0, 5)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-ink-900">{h.name} {!auto && <Badge className="ml-1">extra</Badge>}</span>
+                    <span className="block truncate text-[11px] text-slate-500">
+                      {workers ? (workers.length ? `Trabalham: ${workers.map((id) => names.get(id)).join(" e ")}` : "Ninguém disponível") : "Setor fechado neste dia"}
+                    </span>
+                  </span>
+                  <button className="text-slate-400 hover:text-bad-600" onClick={() => removeHoliday(h.date, auto)} aria-label={`${auto ? "Ignorar" : "Remover"} ${h.name}`} title={auto ? "Ignorar este feriado (o setor abre normalmente)" : "Remover"}>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+            <button type="button" className="underline" onClick={() => setShowAll(!showAll)}>{showAll ? `Mostrar só até ${year + 1}` : "Mostrar anos seguintes"}</button>
+            {skipped.map((d) => (
+              <button key={d} type="button" className="rounded-full bg-slate-100 px-2 py-0.5" onClick={() => restore(d)} title="Voltar a considerar este feriado">
+                Ignorado: {brDate(d).slice(0, 5)} · restaurar
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function WindowsEditor({ value, onChange, addLabel = "Adicionar turno" }: { value: TimeWindow[]; onChange: (v: TimeWindow[]) => void; addLabel?: string }) {
+  const patch = (i: number, w: Partial<TimeWindow>) => onChange(value.map((x, k) => (k === i ? { ...x, ...w } : x)));
+  return (
+    <div className="space-y-2">
+      {value.map((w, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <input type="time" className="input" value={w.start} onChange={(e) => patch(i, { start: e.target.value })} aria-label={`Início do turno ${i + 1}`} />
+          <span className="text-xs text-slate-400">às</span>
+          <input type="time" className="input" value={w.end} onChange={(e) => patch(i, { end: e.target.value })} aria-label={`Fim do turno ${i + 1}`} />
+          <button type="button" className="p-2 text-slate-400 hover:text-bad-600" onClick={() => onChange(value.filter((_, k) => k !== i))} aria-label={`Remover turno ${i + 1}`}>
+            <Trash2 size={15} />
+          </button>
+        </div>
+      ))}
+      <Button type="button" size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => onChange([...value, { start: "08:00", end: "14:00" }])}>{addLabel}</Button>
+    </div>
+  );
+}
+
+/** Horário diferente em algum dia (ex.: sábado 8h–18h) e, opcionalmente, turnos próprios desse dia */
+function DayHoursEditor() {
+  const { ws, update } = useStore();
+  const s = ws.settings;
+  const days = ([1, 2, 3, 4, 5, 6, 0] as Weekday[]).filter((d) => s.openDays.includes(d));
+  const setDay = (d: Weekday, v: DayHours | null) =>
+    update((w) => {
+      const next = { ...w.settings.dayHours };
+      if (v) next[d] = v;
+      else delete next[d];
+      return { ...w, settings: { ...w.settings, dayHours: next } };
+    });
+  return (
+    <Field label="Horário por dia" hint="Marque os dias com horário diferente do padrão. Com turnos do dia, quem trabalha nesse dia é dividido entre eles (ex.: sábado 8–14h e 12–18h).">
+      <div className="space-y-2">
+        {days.map((d) => {
+          const v = s.dayHours?.[d];
+          return (
+            <div key={d} className="rounded-xl border border-line p-3">
+              <div className="flex items-center gap-2">
+                <label className="flex w-20 shrink-0 items-center gap-2 text-sm font-medium text-ink-900">
+                  <input type="checkbox" className="h-4 w-4 accent-ink-900" checked={!!v} onChange={(e) => setDay(d, e.target.checked ? { start: s.openTime, end: s.closeTime } : null)} />
+                  {WEEKDAY_SHORT[d]}
+                </label>
+                {v ? (
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <input type="time" className="input min-w-0 flex-1" value={v.start} onChange={(e) => setDay(d, { ...v, start: e.target.value })} aria-label={`Abertura ${WEEKDAY_SHORT[d]}`} />
+                    <span className="text-xs text-slate-400">às</span>
+                    <input type="time" className="input min-w-0 flex-1" value={v.end} onChange={(e) => setDay(d, { ...v, end: e.target.value })} aria-label={`Fechamento ${WEEKDAY_SHORT[d]}`} />
+                  </div>
+                ) : (
+                  <span className="text-xs text-slate-500">padrão ({s.openTime}–{s.closeTime})</span>
+                )}
+              </div>
+              {v && (
+                <div className="mt-2 md:pl-[88px]">
+                  {v.shifts?.length ? (
+                    <WindowsEditor value={v.shifts} onChange={(shifts) => setDay(d, { ...v, shifts: shifts.length ? shifts : undefined })} />
+                  ) : (
+                    <Button type="button" size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => {
+                      const mid = fromMinutes(Math.round((toMinutes(v.start) + toMinutes(v.end)) / 2 / 30) * 30);
+                      setDay(d, { ...v, shifts: [{ start: v.start, end: mid }, { start: mid, end: v.end }] });
+                    }}>
+                      Usar turnos próprios neste dia
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Field>
   );
 }

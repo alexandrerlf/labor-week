@@ -1,4 +1,5 @@
 import { addDays, brDate, fromMinutes, inRange, range, toMinutes, weekday } from "./dates";
+import { allHolidays } from "./holidays";
 import type { Absence, Cell, Employee, Schedule, Settings, Violation } from "./types";
 
 /**
@@ -29,6 +30,26 @@ export function breakMinutes(hours: number): number {
 
 export function endTime(start: string, hours: number): string {
   return fromMinutes(toMinutes(start) + Math.round(hours * 60) + breakMinutes(hours));
+}
+
+/** Horário de funcionamento do dia (considera o horário especial do dia da semana, ex.: sábado) */
+export function dayWindow(settings: Settings, date: string): { open: string; close: string } {
+  const special = settings.dayHours?.[weekday(date)];
+  return special ? { open: special.start, close: special.end } : { open: settings.openTime, close: settings.closeTime };
+}
+
+/** Encaixa uma faixa no horário do dia mantendo a duração (ex.: 13–19h num sábado que fecha às 18h vira 12–18h) */
+export function fitWindow(start: string, end: string, open: string, close: string): { start: string; end: string } {
+  const o = toMinutes(open);
+  const c = toMinutes(close);
+  let a = toMinutes(start);
+  let b = toMinutes(end);
+  if (b <= a) b += 1440;
+  const len = b - a;
+  if (c <= o) return { start, end };
+  if (b > c) { b = c; a = Math.max(o, c - len); }
+  if (a < o) { a = o; b = Math.min(c, o + len); }
+  return { start: fromMinutes(a), end: fromMinutes(b) };
 }
 
 export function absenceOn(emp: Employee, date: string): Absence | undefined {
@@ -130,20 +151,60 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
     }
   }
 
-  // cobertura mínima
+  // cobertura mínima (em feriados, o mínimo é a equipe de feriado)
+  const holidays = new Map(allHolidays(settings).map((h) => [h.date, h.name]));
   for (const d of days) {
     const wdIdx = weekday(d);
     if (!settings.openDays.includes(wdIdx)) continue;
-    const count = active.filter((e) => isWork(s.assignments[e.id]?.[d])).length;
-    const min = settings.minStaff[wdIdx] ?? 0;
-    if (count < min) {
+    const working = active.filter((e) => isWork(s.assignments[e.id]?.[d]));
+    const holiday = holidays.get(d);
+    const min = holiday !== undefined ? settings.holidayShifts.length : (settings.minStaff[wdIdx] ?? 0);
+    if (working.length < min) {
       out.push({ severity: "alerta", code: "cobertura", date: d,
-        message: `${brDate(d)}: ${count} pessoa(s) escalada(s), abaixo do mínimo de ${min}.` });
+        message: holiday !== undefined
+          ? `${brDate(d)} (${holiday}): ${working.length} pessoa(s) no feriado, abaixo de ${min}.`
+          : `${brDate(d)}: ${working.length} pessoa(s) escalada(s), abaixo do mínimo de ${min}.` });
+    }
+    if (holiday !== undefined || working.length === 0) continue;
+    // faixas do horário de funcionamento sem ninguém (ex.: 19h às 20h sem o rodízio)
+    const win = dayWindow(settings, d);
+    for (const [from, to] of coverageGaps(working.map((e) => s.assignments[e.id][d]), win.open, win.close)) {
+      out.push({ severity: "alerta", code: "faixa_descoberta", date: d,
+        message: `${brDate(d)}: ninguém escalado(a) das ${fromMinutes(from)} às ${fromMinutes(to)}.` });
     }
   }
 
   const order = { erro: 0, alerta: 1, info: 2 } as const;
   return out.sort((a, b) => order[a.severity] - order[b.severity] || (a.date ?? "").localeCompare(b.date ?? ""));
+}
+
+export function violationKey(v: Violation): string {
+  return `${v.code}|${v.employeeId ?? ""}|${v.date ?? ""}`;
+}
+
+/** Problemas que existem em `after` e não existiam em `before` (usado para avisar o gestor ao editar à mão) */
+export function newViolations(before: Violation[], after: Violation[]): Violation[] {
+  const seen = new Set(before.map(violationKey));
+  return after.filter((v) => !seen.has(violationKey(v)));
+}
+
+/** Faixas [início, fim) em minutos dentro do expediente que nenhuma célula cobre */
+export function coverageGaps(cells: Cell[], openTime: string, closeTime: string): [number, number][] {
+  const open = toMinutes(openTime);
+  const close = toMinutes(closeTime);
+  if (close <= open) return [];
+  const spans = cells
+    .filter((c) => c.start && c.end)
+    .map((c) => [toMinutes(c.start!), toMinutes(c.end!) <= toMinutes(c.start!) ? 1440 : toMinutes(c.end!)] as [number, number])
+    .sort((a, b) => a[0] - b[0]);
+  const gaps: [number, number][] = [];
+  let cursor = open;
+  for (const [a, b] of spans) {
+    if (a > cursor && cursor < close) gaps.push([cursor, Math.min(a, close)]);
+    cursor = Math.max(cursor, b);
+  }
+  if (cursor < close) gaps.push([cursor, close]);
+  return gaps;
 }
 
 /** Nota de conformidade de 0 a 100: cada erro tira 8 pontos, cada alerta de cobertura tira 2. */
