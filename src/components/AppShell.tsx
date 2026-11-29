@@ -6,6 +6,7 @@ import { useEffect, type ReactNode } from "react";
 import { CalendarRange, Cloud, CloudOff, Download, HelpCircle, LayoutDashboard, RefreshCw, Scale, Settings, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Onboarding, openTutorial } from "./Onboarding";
+import { BrandLockup, BrandMark } from "./Brand";
 import { Modal } from "./ui";
 import { openInstallHelp, PwaNotices } from "./PwaNotices";
 
@@ -18,44 +19,33 @@ const NAV = [
 ];
 
 export function Logo({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#d8b55d] to-[#b98f33] text-ink-950 shadow-inner">
-        <span className="text-[13px] font-black tracking-tighter">5·2</span>
-      </div>
-      {!compact && (
-        <div className="leading-tight">
-          <div className="text-[15px] font-semibold tracking-tight text-white">Escala Certa</div>
-          <div className="text-[10px] uppercase tracking-[0.14em] text-slate-400">Gestão de jornada</div>
-        </div>
-      )}
-    </div>
-  );
+  return compact ? <BrandMark size={32} /> : <BrandLockup tone="dark" size={34} />;
 }
 
 function SyncBadge({ compact = false }: { compact?: boolean }) {
   const { sync, cloudEnabled, saveError } = useStore();
+  const base = "flex items-center gap-2 text-xs";
   if (saveError)
     return (
-      <Link href="/config" className="flex items-center gap-1.5 text-[11px] font-semibold text-red-400">
-        <CloudOff size={13} /> Não foi possível salvar: baixe um backup
+      <Link href="/config" className={`${base} font-semibold text-[#FCA5A5] hover:text-white`}>
+        <CloudOff size={14} /> <span className={compact ? "sr-only" : ""}>Não foi possível salvar. Baixe um backup.</span>
       </Link>
     );
   if (!cloudEnabled || sync === "local")
     return (
-      <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
-        <CloudOff size={13} /> <span className={compact ? "sr-only" : ""}>Salvo neste aparelho</span>
+      <span className={`${base} text-slate-400`}>
+        <CloudOff size={14} /> <span className={compact ? "sr-only" : ""}>Salvo neste aparelho</span>
       </span>
     );
   const map = {
-    desconectado: { t: "Entre para sincronizar", i: <CloudOff size={13} /> },
-    sincronizando: { t: "Sincronizando…", i: <RefreshCw size={13} className="animate-spin" /> },
-    sincronizado: { t: "Ao vivo na nuvem", i: <Cloud size={13} className="text-emerald-400" /> },
-    erro: { t: "Erro ao sincronizar", i: <CloudOff size={13} className="text-red-400" /> },
+    desconectado: { t: "Entre para sincronizar", i: <CloudOff size={14} />, c: "text-slate-300" },
+    sincronizando: { t: "Sincronizando…", i: <RefreshCw size={14} className="animate-spin" />, c: "text-slate-300" },
+    sincronizado: { t: "Equipe sincronizada", i: <span className="relative grid h-3.5 w-3.5 place-items-center"><Cloud size={14} /><span className="absolute -right-0.5 -bottom-0.5 h-1.5 w-1.5 rounded-full bg-[#4ADE80] ring-2 ring-ink-900" /></span>, c: "text-slate-200" },
+    erro: { t: "Falha ao sincronizar", i: <CloudOff size={14} />, c: "text-[#FCA5A5]" },
   } as const;
   const m = map[sync as keyof typeof map];
   return (
-    <Link href="/config" className="flex items-center gap-1.5 text-[11px] text-slate-300 hover:text-white">
+    <Link href="/config" className={`${base} ${m.c} transition-colors hover:text-white`}>
       {m.i} <span className={compact ? "sr-only" : ""}>{m.t}</span>
     </Link>
   );
@@ -71,18 +61,18 @@ function CloudConflict() {
   if (!cloudConflict) return null;
   return (
     <Modal open onClose={() => {}} title="Qual versão você quer usar?">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm leading-relaxed text-neutral-600">
         Você já tem dados salvos na sua conta e também neste aparelho. Escolha qual versão continua. A outra fica guardada
         neste aparelho como cópia de segurança.
       </p>
       <div className="mt-4 space-y-2">
-        <button onClick={() => resolveConflict("nuvem")} className="w-full rounded-xl border border-ink-900 bg-slate-50 px-4 py-3 text-left">
+        <button onClick={() => resolveConflict("nuvem")} className="w-full rounded-xl border-2 border-brand-600 bg-brand-50 px-4 py-3 text-left transition-colors hover:bg-brand-100">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink-900"><Cloud size={16} /> Usar os dados da conta (recomendado)</div>
-          <div className="mt-0.5 text-xs text-slate-500">{resumo(cloudConflict.remote)}</div>
+          <div className="mt-0.5 text-xs text-neutral-600">{resumo(cloudConflict.remote)}</div>
         </button>
-        <button onClick={() => resolveConflict("aparelho")} className="w-full rounded-xl border border-line px-4 py-3 text-left hover:border-slate-300">
+        <button onClick={() => resolveConflict("aparelho")} className="w-full rounded-xl border border-line px-4 py-3 text-left transition-colors hover:border-line-strong hover:bg-surface-muted">
           <div className="text-sm font-semibold text-ink-900">Usar os dados deste aparelho</div>
-          <div className="mt-0.5 text-xs text-slate-500">{resumo(cloudConflict.local)} · substitui os da conta</div>
+          <div className="mt-0.5 text-xs text-neutral-600">{resumo(cloudConflict.local)} · substitui os da conta</div>
         </button>
       </div>
     </Modal>
@@ -103,67 +93,77 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-ink-900 px-4 py-6 md:flex">
-        <div className="px-2">
+      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col bg-ink-900 px-3 py-5 md:flex">
+        <div className="px-2.5">
           <Logo />
         </div>
-        <div className="mt-8 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
-          <div className="text-[10px] uppercase tracking-[0.14em] text-slate-400">Loja</div>
-          <div className="truncate text-sm font-medium text-white">{ws.settings.storeName}</div>
+        <div className="mt-6 px-2.5">
+          <div className="text-[11px] font-medium text-slate-400">Setor</div>
+          <div className="mt-0.5 truncate text-sm font-semibold text-white">{ws.settings.storeName}</div>
         </div>
-        <nav className="mt-6 flex flex-col gap-1">
-          {NAV.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
-                active(href) ? "bg-white text-ink-900 shadow-sm" : "text-slate-300 hover:bg-white/5 hover:text-white"
-              }`}
-            >
-              <Icon size={17} />
-              {label}
-            </Link>
-          ))}
+        <nav className="mt-5 flex flex-col gap-0.5" aria-label="Navegação principal">
+          {NAV.map(({ href, label, icon: Icon }) => {
+            const on = active(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={on ? "page" : undefined}
+                className={`group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                  on ? "bg-brand-600 text-white" : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
+                }`}
+              >
+                <Icon size={18} strokeWidth={on ? 2.2 : 1.8} className={on ? "text-white" : "text-slate-400 group-hover:text-slate-200"} />
+                {label}
+              </Link>
+            );
+          })}
         </nav>
-        <div className="mt-6 flex flex-col gap-1">
-          <button onClick={openTutorial} className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white">
-            <HelpCircle size={17} /> Como usar
-          </button>
-          <button onClick={openInstallHelp} className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white">
-            <Download size={17} /> Instalar app
-          </button>
-        </div>
-        <div className="mt-auto space-y-3 px-2">
-          <SyncBadge />
-          <div className="text-[10px] leading-relaxed text-slate-500">
-            Regras da EC 141/2026 (fim da 6x1). Ferramenta de apoio: confirme com o RH e a convenção coletiva.
+        <div className="mt-5 border-t border-white/[0.08] pt-4">
+          <div className="flex flex-col gap-0.5">
+            <button onClick={openTutorial} className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-white">
+              <HelpCircle size={18} strokeWidth={1.8} /> Como usar
+            </button>
+            <button onClick={openInstallHelp} className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-white">
+              <Download size={18} strokeWidth={1.8} /> Instalar app
+            </button>
           </div>
+        </div>
+        <div className="mt-auto space-y-3 px-2.5">
+          <SyncBadge />
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            Ferramenta de apoio à EC 141/2026. Valide a escala com o RH e a convenção coletiva.
+          </p>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between bg-ink-900 px-4 py-3 md:hidden">
-          <Logo />
-          <div className="flex items-center gap-1">
-            <SyncBadge compact />
-            <button onClick={openInstallHelp} className="rounded-lg p-2 text-slate-300 hover:text-white" aria-label="Instalar app"><Download size={18} /></button>
-            <button onClick={openTutorial} className="rounded-lg p-2 text-slate-300 hover:text-white" aria-label="Como usar"><HelpCircle size={18} /></button>
+        <header className="sticky top-0 z-30 flex items-center justify-between bg-ink-900 px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] md:hidden">
+          <BrandLockup tone="dark" size={30} tagline={false} />
+          <div className="flex items-center gap-0.5">
+            <span className="px-2"><SyncBadge compact /></span>
+            <button onClick={openInstallHelp} className="grid h-9 w-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white" aria-label="Instalar app"><Download size={18} /></button>
+            <button onClick={openTutorial} className="grid h-9 w-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white" aria-label="Como usar"><HelpCircle size={18} /></button>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-10 md:pt-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-9 xl:px-10">{children}</main>
       </div>
 
       <Onboarding />
       <CloudConflict />
       <PwaNotices />
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        {NAV.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className={`flex flex-col items-center gap-0.5 py-2.5 text-[10px] ${active(href) ? "text-ink-900" : "text-slate-400"}`}>
-            <Icon size={20} strokeWidth={active(href) ? 2.4 : 1.8} />
-            {label.replace(" 5x2", "")}
-          </Link>
-        ))}
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden" aria-label="Navegação principal">
+        {NAV.map(({ href, label, icon: Icon }) => {
+          const on = active(href);
+          return (
+            <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`relative flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-medium transition-colors ${on ? "text-brand-600" : "text-neutral-600"}`}>
+              {on && <span className="absolute inset-x-5 top-0 h-[2px] rounded-b-full bg-brand-600" aria-hidden />}
+              <Icon size={20} strokeWidth={on ? 2.2 : 1.8} />
+              {label.replace(" 5x2", "")}
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

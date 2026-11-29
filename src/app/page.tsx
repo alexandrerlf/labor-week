@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, CalendarCheck2, CalendarOff, Coffee, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
-import { Avatar, Badge, Button, Card, PageHeader, Stat } from "@/components/ui";
+import { Avatar, Badge, Button, Card, CardHeader, PageHeader, Stat } from "@/components/ui";
 import { addDays, brDate, brShort, hoursLabel, mondayOf, todayLocal, toMinutes, WEEKDAY_LONG, WEEKDAY_SHORT, weekday } from "@/lib/dates";
 import { demoEmployees } from "@/lib/defaults";
 import { generateSchedule } from "@/lib/generator";
@@ -59,7 +59,7 @@ export default function Painel() {
   if (employees.length === 0)
     return (
       <>
-        <PageHeader eyebrow={ws.settings.storeName} title="Bem-vinda ao Escala Certa" subtitle="Monte a escala 5x2 do seu time em minutos, já de acordo com a nova regra que acaba com a 6x1." />
+        <PageHeader eyebrow={ws.settings.storeName} title="Boas-vindas ao Escala Certa" subtitle="Monte a escala 5x2 do seu time em minutos, já de acordo com a nova regra que acaba com a 6x1." />
         <div className="grid gap-4 md:grid-cols-3">
           {[
             { n: "1", t: "Cadastre o time", d: "Nome, função, 6h ou 8h por dia, folgas preferidas e férias." },
@@ -67,9 +67,9 @@ export default function Painel() {
             { n: "3", t: "Compartilhe", d: "Excel, PDF, WhatsApp ou e-mail para o time e o RH." },
           ].map((s) => (
             <Card key={s.n} className="p-5">
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-ink-900 text-sm font-semibold text-gold-500">{s.n}</div>
-              <div className="mt-3 font-semibold text-ink-900">{s.t}</div>
-              <div className="mt-1 text-sm text-slate-500">{s.d}</div>
+              <div className="num grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-sm font-semibold text-brand-700">{s.n}</div>
+              <div className="mt-4 font-semibold text-ink-900">{s.t}</div>
+              <div className="mt-1 text-sm leading-relaxed text-neutral-600">{s.d}</div>
             </Card>
           ))}
         </div>
@@ -101,12 +101,12 @@ export default function Painel() {
         subtitle={
           inSchedule ? (
             <span className="inline-flex items-center gap-2">
-              <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>
-              Painel ao vivo · {onShiftNow.length} pessoa(s) em turno agora
+              <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok-600 opacity-40" /><span className="relative inline-flex h-2 w-2 rounded-full bg-ok-600" /></span>
+              <span><span className="num font-semibold text-ink-900">{onShiftNow.length}</span> {onShiftNow.length === 1 ? "pessoa em turno agora" : "pessoas em turno agora"}</span>
             </span>
           ) : schedule ? `A escala ativa começa em ${brDate(schedule.startDate)}. Mostrando o primeiro dia.` : "Gere a primeira escala para ver o painel."
         }
-        actions={<Link href="/escala"><Button variant="gold" icon={<Wand2 size={16} />}>{schedule ? "Abrir escala" : "Gerar escala"}</Button></Link>}
+        actions={<Link href="/escala"><Button icon={<Wand2 size={16} />}>{schedule ? "Abrir escala" : "Gerar escala"}</Button></Link>}
       />
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
@@ -118,13 +118,11 @@ export default function Painel() {
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         <Card className="p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <div className="label">Quem trabalha {inSchedule ? "hoje" : brShort(focusDay)}</div>
-              <div className="text-xs text-slate-400">ordenado pelo horário de entrada</div>
-            </div>
-            <Link href="/escala" className="flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline">Ver semana <ArrowRight size={13} /></Link>
-          </div>
+          <CardHeader
+            title={`Quem trabalha ${inSchedule ? "hoje" : `em ${brShort(focusDay)}`}`}
+            hint="Ordenado pelo horário de entrada"
+            action={<Link href="/escala" className="flex items-center gap-1 rounded-md text-[13px] font-semibold text-brand-600 hover:text-brand-700">Ver semana <ArrowRight size={14} /></Link>}
+          />
           {dayInfo.working.length === 0 ? (
             <p className="text-sm text-slate-500">Ninguém escalado neste dia.</p>
           ) : (
@@ -137,13 +135,13 @@ export default function Painel() {
                 return (
                   <div key={e.id} className="flex items-center gap-3">
                     <Avatar name={e.name} size={32} />
-                    <div className="w-36 min-w-0 shrink-0">
+                    <div className="w-28 min-w-0 shrink-0 md:w-36">
                       <div className="truncate text-sm font-medium text-ink-900">{e.name}</div>
-                      <div className="text-[11px] text-slate-500">{e.role}</div>
+                      <div className="truncate text-xs text-neutral-600">{e.role}</div>
                     </div>
-                    <div className="relative h-7 flex-1 rounded-lg bg-slate-50">
-                      <div className={`absolute inset-y-1 flex items-center rounded-md px-2 text-[10px] font-semibold ${live ? "bg-ink-900 text-white" : "bg-brand-50 text-brand-600"}`} style={{ left: `${Math.max(0, left)}%`, width: `${Math.min(100, width)}%` }}>
-                        <span className="tabular truncate">{c!.start}–{c!.end}</span>
+                    <div className="relative h-8 flex-1 rounded-lg bg-surface-muted ring-1 ring-inset ring-line">
+                      <div className={`absolute inset-y-1 flex items-center rounded-md px-2 text-[11px] font-medium ${live ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700"}`} style={{ left: `${Math.max(0, left)}%`, width: `${Math.min(100, width)}%` }}>
+                        <span className="num truncate">{c!.start}–{c!.end}</span>
                       </div>
                     </div>
                     {live && <Badge tone="ok">agora</Badge>}
@@ -154,7 +152,7 @@ export default function Painel() {
           )}
           {(dayInfo.off.length > 0 || dayInfo.away.length > 0) && (
             <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
-              {dayInfo.off.map(({ e }) => <Badge key={e.id} tone="ok"><Coffee size={11} /> {e.name.split(" ")[0]} folga</Badge>)}
+              {dayInfo.off.map(({ e }) => <Badge key={e.id}><Coffee size={11} /> {e.name.split(" ")[0]} de folga</Badge>)}
               {dayInfo.away.map(({ e, c }) => <Badge key={e.id} tone="warn">{e.name.split(" ")[0]} · {c?.absenceType === "ferias" ? "férias" : "ausente"}</Badge>)}
             </div>
           )}
@@ -162,7 +160,7 @@ export default function Painel() {
 
         <div className="space-y-5">
           <Card className="p-5">
-            <div className="label mb-4">Cobertura da semana</div>
+            <CardHeader title="Cobertura da semana" hint="Pessoas escaladas por dia" />
             <div className="flex h-40 gap-2">
               {weekDays.map((d) => {
                 const wd = weekday(d);
@@ -171,44 +169,42 @@ export default function Painel() {
                 const max = Math.max(employees.length, 1);
                 return (
                   <div key={d} className="flex h-full flex-1 flex-col items-center gap-1.5">
-                    <div className="tabular text-[11px] font-semibold text-ink-900">{count}</div>
-                    <div className="relative w-full flex-1 rounded-lg bg-slate-50">
-                      <div className={`absolute inset-x-0 bottom-0 rounded-lg ${count < min ? "bg-bad-600/80" : d === today ? "bg-ink-900" : "bg-ink-700/70"}`} style={{ height: `${(count / max) * 100}%` }} />
-                      <div className="absolute inset-x-0 border-t-2 border-dashed border-gold-500" style={{ bottom: `${(min / max) * 100}%` }} />
+                    <div className={`num text-xs font-semibold ${count < min ? "text-bad-600" : "text-ink-900"}`}>{count}</div>
+                    <div className="relative w-full flex-1 overflow-hidden rounded-md bg-surface-muted">
+                      <div className={`absolute inset-x-0 bottom-0 rounded-t-md ${count < min ? "bg-bad-600" : d === today ? "bg-brand-600" : "bg-ink-700"}`} style={{ height: `${(count / max) * 100}%` }} />
+                      {min > 0 && <div className="absolute inset-x-0 z-10 border-t-2 border-dashed border-brand-500" style={{ bottom: `${(min / max) * 100}%` }} />}
                     </div>
-                    <div className={`text-[11px] ${d === today ? "font-semibold text-ink-900" : "text-slate-500"}`}>{WEEKDAY_SHORT[wd]}</div>
+                    <div className={`text-xs ${d === today ? "font-semibold text-brand-600" : "text-neutral-600"}`}>{WEEKDAY_SHORT[wd]}</div>
                   </div>
                 );
               })}
             </div>
-            <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500"><span className="w-4 border-t-2 border-dashed border-gold-500" /> mínimo de pessoas</div>
+            <div className="mt-3 flex items-center gap-2 text-xs text-neutral-600"><span className="w-4 border-t-2 border-dashed border-brand-500" /> Mínimo de pessoas</div>
           </Card>
 
           <Card className="p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <div className="label">Atenção</div>
-              {errors.length === 0 && schedule && <Badge tone="ok">tudo certo</Badge>}
-            </div>
-            {!schedule && <p className="text-sm text-slate-500">Sem escala gerada.</p>}
+            <CardHeader title="Alertas da escala" action={errors.length === 0 && schedule ? <Badge tone="ok">Dentro da regra</Badge> : undefined} />
+            {!schedule && <p className="text-sm text-neutral-600">Gere uma escala para ver os alertas.</p>}
+            {schedule && violations.length === 0 && <p className="text-sm text-neutral-600">Nenhum alerta. Equipe com 2 folgas por semana e cobertura completa.</p>}
             <div className="space-y-2">
               {violations.slice(0, 4).map((v, i) => (
-                <div key={i} className={`flex gap-2 rounded-xl px-3 py-2 text-xs leading-relaxed ${v.severity === "erro" ? "bg-bad-50 text-bad-600" : "bg-warn-50 text-warn-600"}`}>
+                <div key={i} className={`flex gap-2 rounded-lg px-3 py-2 text-[13px] leading-relaxed ${v.severity === "erro" ? "bg-bad-50 text-bad-600" : "bg-warn-50 text-warn-600"}`}>
                   <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {v.message}
                 </div>
               ))}
-              {violations.length > 4 && <Link href="/escala" className="block text-xs font-medium text-brand-600">+{violations.length - 4} itens na escala</Link>}
+              {violations.length > 4 && <Link href="/escala" className="block pt-1 text-[13px] font-semibold text-brand-600 hover:text-brand-700">Ver mais {violations.length - 4} alerta(s) na escala</Link>}
             </div>
           </Card>
 
           <Card className="p-5">
-            <div className="label mb-3">Férias e ausências (próximos 45 dias)</div>
-            {upcoming.length === 0 ? <p className="text-sm text-slate-500">Nenhuma ausência programada.</p> : (
+            <CardHeader title="Férias e ausências" hint="Próximos 45 dias" />
+            {upcoming.length === 0 ? <p className="text-sm text-neutral-600">Nenhuma ausência programada.</p> : (
               <div className="space-y-2.5">
                 {upcoming.map(({ e, a }) => (
                   <div key={a.id} className="flex items-center gap-3 text-sm">
                     <Avatar name={e.name} size={28} />
                     <span className="flex-1 truncate text-ink-900">{e.name}</span>
-                    <span className="tabular text-xs text-slate-500">{brShort(a.start)}–{brShort(a.end)}</span>
+                    <span className="num text-xs text-neutral-600">{brShort(a.start)}–{brShort(a.end)}</span>
                   </div>
                 ))}
               </div>
@@ -217,7 +213,7 @@ export default function Painel() {
         </div>
       </div>
 
-      <p className="mt-6 text-[11px] text-slate-400">Jornada contratada considerada: até {hoursLabel(ws.settings.weeklyLimit)} por semana e {hoursLabel(ws.settings.dailyLimit)} por dia.</p>
+      <p className="mt-8 text-xs text-neutral-600">Jornada contratada considerada: até {hoursLabel(ws.settings.weeklyLimit)} por semana e {hoursLabel(ws.settings.dailyLimit)} por dia.</p>
     </>
   );
 }

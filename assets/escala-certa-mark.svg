@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Escala Certa</title>
+  <defs>
+    <linearGradient id="blue" x1="18" y1="14" x2="108" y2="116" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#60A5FA"/><stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="#0B1F44"/>
+  <path d="M34 29v-7M94 29v-7" stroke="#93C5FD" stroke-width="9" stroke-linecap="round"/>
+  <rect x="22" y="27" width="84" height="76" rx="15" fill="#F8FAFC"/>
+  <path d="M22 46h84" stroke="#DCE7F7" stroke-width="5"/>
+  <path d="m42 72 14 14 32-33" fill="none" stroke="url(#blue)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 100c20 17 55 17 82-4" fill="none" stroke="#3B82F6" stroke-width="8" stroke-linecap="round"/>
+</svg>

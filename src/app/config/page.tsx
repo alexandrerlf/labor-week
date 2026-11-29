@@ -29,7 +29,7 @@ export default function ConfigPage() {
       <PageHeader eyebrow="Ajustes" title="Loja e regras" subtitle="Horário da loja, mínimo de pessoas por dia e a fase da regra 5x2." />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 [&>*]:min-w-0">
         <Card className="space-y-4 p-6">
-          <div className="font-semibold text-ink-900">Loja</div>
+          <div className="text-base font-semibold tracking-tight text-ink-900">Loja</div>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Nome da loja"><input className="input" value={s.storeName} onChange={(e) => set("storeName", e.target.value)} placeholder="Ex.: Loja Shopping Ponta Negra" /></Field>
             <Field label="Gestor(a)"><input className="input" value={s.managerName} onChange={(e) => set("managerName", e.target.value)} /></Field>
@@ -41,9 +41,9 @@ export default function ConfigPage() {
               {days.map((d) => {
                 const open = s.openDays.includes(d);
                 return (
-                  <div key={d} className={`min-w-0 rounded-xl border px-1 py-2 text-center md:p-2 ${open ? "border-ink-900/20 bg-white" : "border-line bg-slate-50 opacity-60"}`}>
+                  <div key={d} className={`min-w-0 rounded-xl border px-1 py-2 text-center md:p-2 ${open ? "border-brand-300 bg-white" : "border-line bg-surface-muted opacity-60"}`}>
                     <button type="button" className={`w-full text-xs font-semibold ${open ? "text-ink-900" : "text-slate-400"}`} onClick={() => set("openDays", open ? s.openDays.filter((x) => x !== d) : [...s.openDays, d])}>{WEEKDAY_SHORT[d]}</button>
-                    <input type="number" min={0} max={99} disabled={!open} className="tabular mt-1 w-full rounded-lg bg-slate-50 py-1 text-center text-sm outline-none" value={s.minStaff[d]} onChange={(e) => { const m = [...s.minStaff]; m[d] = Number(e.target.value) || 0; set("minStaff", m); }} aria-label={`Mínimo ${WEEKDAY_SHORT[d]}`} />
+                    <input type="number" min={0} max={99} disabled={!open} className="num mt-1 w-full rounded-md bg-surface-muted py-1 text-center text-sm text-ink-900 outline-none focus:ring-2 focus:ring-brand-500/30" value={s.minStaff[d]} onChange={(e) => { const m = [...s.minStaff]; m[d] = Number(e.target.value) || 0; set("minStaff", m); }} aria-label={`Mínimo ${WEEKDAY_SHORT[d]}`} />
                   </div>
                 );
               })}
@@ -54,7 +54,7 @@ export default function ConfigPage() {
             <div className="grid grid-cols-3 gap-2">
               {s.shifts.map((sh, i) => (
                 <div key={sh.id}>
-                  <div className="mb-1 text-[11px] text-slate-500">{sh.label}</div>
+                  <div className="mb-1 text-xs text-neutral-600">{sh.label}</div>
                   <input type="time" className="input min-w-0 flex-1" value={sh.start} onChange={(e) => { const arr = [...s.shifts]; arr[i] = { ...sh, start: e.target.value }; set("shifts", arr); }} />
                 </div>
               ))}
@@ -63,7 +63,7 @@ export default function ConfigPage() {
         </Card>
 
         <Card className="space-y-5 p-6">
-          <div className="font-semibold text-ink-900">Regra da jornada</div>
+          <div className="text-base font-semibold tracking-tight text-ink-900">Regra da jornada</div>
           <Field label="Limite semanal" hint={`42h de 16/12/2026 a 15/12/2027; 40h a partir de ${LEGAL.phase2Start.split("-").reverse().join("/")}. O app aplica 40h automaticamente nas semanas depois dessa data.`}>
             <Segmented value={s.weeklyLimit} onChange={(v) => set("weeklyLimit", v)} options={[{ value: 42, label: "42h (transição)" }, { value: 40, label: "40h" }]} />
           </Field>
@@ -74,11 +74,11 @@ export default function ConfigPage() {
             <Segmented value={s.sundayEveryWeeks} onChange={(v) => set("sundayEveryWeeks", v)} options={[{ value: 2, label: "2 semanas" }, { value: 3, label: "3 semanas" }]} />
           </Field>
           <label className="flex items-start gap-3 text-sm text-slate-600">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink-900" checked={s.womenFortnightlySunday} onChange={(e) => set("womenFortnightlySunday", e.target.checked)} />
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={s.womenFortnightlySunday} onChange={(e) => set("womenFortnightlySunday", e.target.checked)} />
             <span>Revezamento quinzenal de domingos para mulheres (CLT art. 386)</span>
           </label>
           <label className="flex items-start gap-3 text-sm text-slate-600">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink-900" checked={s.preferConsecutiveOff} onChange={(e) => set("preferConsecutiveOff", e.target.checked)} />
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={s.preferConsecutiveOff} onChange={(e) => set("preferConsecutiveOff", e.target.checked)} />
             <span>Preferir as duas folgas em dias seguidos</span>
           </label>
         </Card>
@@ -87,8 +87,12 @@ export default function ConfigPage() {
 
         <Card className="space-y-4 p-6">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 font-semibold text-ink-900"><Cloud size={17} /> Nuvem e painel ao vivo</div>
-            {cloudEnabled ? <Badge tone={sync === "sincronizado" ? "ok" : "neutral"}>{sync}</Badge> : <Badge>modo local</Badge>}
+            <div className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900"><Cloud size={17} /> Nuvem e painel ao vivo</div>
+            {cloudEnabled ? (
+              <Badge tone={sync === "sincronizado" ? "ok" : sync === "erro" ? "bad" : "neutral"}>
+                {{ sincronizado: "Sincronizado", sincronizando: "Sincronizando…", desconectado: "Não conectado", erro: "Falha ao sincronizar", local: "Só no aparelho" }[sync]}
+              </Badge>
+            ) : <Badge>Só no aparelho</Badge>}
           </div>
           {!cloudEnabled ? (
             <p className="text-sm text-slate-500">Os dados estão salvos só neste aparelho. Quando o Supabase for configurado, você entra com o e-mail e o painel fica sincronizado ao vivo no celular e no computador.</p>
@@ -117,14 +121,14 @@ export default function ConfigPage() {
                 <input className="input" type="password" required autoComplete="current-password" placeholder="senha" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Senha" />
                 <Button type="submit">Entrar</Button>
               </form>
-              <p className="text-[11px] text-slate-400">Esqueceu a senha? Peça ao administrador para redefinir no painel do Supabase.</p>
+              <p className="text-xs text-neutral-600">Esqueceu a senha? Peça ao administrador para redefinir no painel do Supabase.</p>
             </div>
           )}
           {msg && <p className="text-xs text-slate-500">{msg}</p>}
         </Card>
 
         <Card className="space-y-4 p-6">
-          <div className="font-semibold text-ink-900">Backup</div>
+          <div className="text-base font-semibold tracking-tight text-ink-900">Backup</div>
           <p className="text-sm text-slate-500">Baixe uma cópia de todos os dados (time, ausências e escalas) ou restaure de um arquivo.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={<Download size={15} />} onClick={() => {
@@ -183,7 +187,7 @@ function SectorRotation() {
 
   return (
     <Card className="space-y-5 p-6 xl:col-span-2">
-      <div className="flex items-center gap-2 font-semibold text-ink-900"><CalendarHeart size={17} /> Rodízio do fim do dia e feriados</div>
+      <div className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900"><CalendarHeart size={17} /> Rodízio do fim do dia e feriados</div>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="space-y-3">
           <Field label="Faixa coberta pelo rodízio" hint="Uma pessoa por semana sai do horário fixo e cobre esta faixa. Marque quem participa em Equipe (“varia 1 semana no mês”).">
@@ -210,7 +214,7 @@ function SectorRotation() {
               {REGIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
             </select>
           </div>
-          <p className="mb-2 text-[11px] text-slate-500">
+          <p className="mb-2 text-xs text-neutral-600">
             O app calcula sozinho os feriados de todos os anos (inclusive a Sexta-feira Santa). Acrescente abaixo os decretados no ano (ex.: ponte, Carnaval se o setor fechar).
           </p>
           <div className="mb-2 grid grid-cols-[auto_1fr_auto] gap-2">
@@ -225,10 +229,10 @@ function SectorRotation() {
               const auto = "auto" in h && h.auto;
               return (
                 <div key={h.date} className="flex items-center gap-3 px-3 py-2 text-sm">
-                  <span className="tabular w-24 shrink-0 text-slate-500">{WEEKDAY_SHORT[weekday(h.date)]} {brDate(h.date).slice(0, 5)}</span>
+                  <span className="num w-24 shrink-0 text-[13px] text-neutral-600">{WEEKDAY_SHORT[weekday(h.date)]} {brDate(h.date).slice(0, 5)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-ink-900">{h.name} {!auto && <Badge className="ml-1">extra</Badge>}</span>
-                    <span className="block truncate text-[11px] text-slate-500">
+                    <span className="block truncate text-xs text-neutral-600">
                       {workers ? (workers.length ? `Trabalham: ${workers.map((id) => names.get(id)).join(" e ")}` : "Ninguém disponível") : "Setor fechado neste dia"}
                     </span>
                   </span>
@@ -239,7 +243,7 @@ function SectorRotation() {
               );
             })}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-neutral-600">
             <button type="button" className="underline" onClick={() => setShowAll(!showAll)}>{showAll ? `Mostrar só até ${year + 1}` : "Mostrar anos seguintes"}</button>
             {skipped.map((d) => (
               <button key={d} type="button" className="rounded-full bg-slate-100 px-2 py-0.5" onClick={() => restore(d)} title="Voltar a considerar este feriado">
@@ -290,10 +294,10 @@ function DayHoursEditor() {
         {days.map((d) => {
           const v = s.dayHours?.[d];
           return (
-            <div key={d} className="rounded-xl border border-line p-3">
+            <div key={d} className={`rounded-xl border p-3 transition-colors ${s.dayHours?.[d] ? "border-brand-300 bg-brand-50/40" : "border-line"}`}>
               <div className="flex items-center gap-2">
                 <label className="flex w-20 shrink-0 items-center gap-2 text-sm font-medium text-ink-900">
-                  <input type="checkbox" className="h-4 w-4 accent-ink-900" checked={!!v} onChange={(e) => setDay(d, e.target.checked ? { start: s.openTime, end: s.closeTime } : null)} />
+                  <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={!!v} onChange={(e) => setDay(d, e.target.checked ? { start: s.openTime, end: s.closeTime } : null)} />
                   {WEEKDAY_SHORT[d]}
                 </label>
                 {v ? (

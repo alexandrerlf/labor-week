@@ -1,36 +1,89 @@
-@import "tailwindcss";
+/* Tokens oficiais da marca (paleta + fontes). O arquivo já importa o Tailwind. */
+@import "../../styles/brand-tokens.css";
 
+/* Complementos de interface derivados da paleta da marca */
 @theme inline {
-  --font-sans: var(--font-sans-app);
-  --font-mono: var(--font-geist-mono);
-  --color-ink-950: #060f1f;
-  --color-ink-900: #0b1b33;
-  --color-ink-800: #13284a;
-  --color-ink-700: #1f3a66;
-  --color-brand-600: #2453d6;
-  --color-brand-500: #3366ff;
-  --color-brand-50: #eef3ff;
-  --color-gold-500: #c9a34a;
-  --color-gold-100: #f6edd5;
-  --color-ok-600: #1e7a4c;
-  --color-ok-50: #e8f5ee;
-  --color-warn-600: #925e00;
-  --color-warn-50: #fff4de;
-  --color-bad-600: #b42318;
-  --color-bad-50: #fdeceb;
-  --color-canvas: #f5f7fb;
-  --color-line: #e4e8f0;
+  --color-line-strong: #CBD5E1;
+  --color-surface-muted: #F8FAFC;
+  --color-ink-600: #334E7E;
+  --color-brand-100: #DBEAFE;
 }
 
-html, body { background: var(--color-canvas); color: #0f172a; }
-body { font-family: var(--font-sans-app), system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink-900);
+}
 
-.card { @apply rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-12px_rgba(16,24,40,0.08)]; }
-.label { @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500; }
-.input { @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10; }
-.tabular { font-variant-numeric: tabular-nums; }
+body {
+  font-family: var(--font-sans-app), system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-brand-100);
+  color: var(--color-ink-900);
+}
+
+/* Foco visível e consistente para teclado */
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+/* Superfície padrão: branca, borda discreta, sombra quase imperceptível */
+.card {
+  @apply rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(11,31,68,0.04)];
+}
+
+/* Rótulo de seção: frase curta, sem caixa alta */
+.label {
+  @apply text-[13px] font-semibold text-ink-900;
+}
+
+/* Metadado pequeno abaixo de rótulos */
+.meta {
+  @apply text-xs text-neutral-600;
+}
+
+.input {
+  @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink-900 outline-none transition placeholder:text-slate-400 hover:border-line-strong focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 disabled:bg-surface-muted disabled:text-slate-400;
+}
+
+/* Números alinhados (contagens, horas) */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Horários e contagens da escala: Geist Mono, como pede o guia */
+.num {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 @media print {
-  aside, nav, .no-print { display: none !important; }
-  main { padding: 0 !important; }
+  aside,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  .card {
+    box-shadow: none;
+  }
 }

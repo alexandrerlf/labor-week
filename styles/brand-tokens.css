@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans-app);
+  --font-mono: var(--font-geist-mono);
+
+  /* Escala Certa — identidade corporativa */
+  --color-ink-950: #07152E;
+  --color-ink-900: #0B1F44;
+  --color-ink-800: #142E5C;
+  --color-ink-700: #1E3A6F;
+
+  --color-brand-700: #1D4ED8;
+  --color-brand-600: #2563EB;
+  --color-brand-500: #3B82F6;
+  --color-brand-300: #93C5FD;
+  --color-brand-50: #EFF6FF;
+
+  --color-ok-600: #16834A;
+  --color-ok-50: #EAF7EF;
+  --color-warn-600: #A16207;
+  --color-warn-50: #FFF7E6;
+  --color-bad-600: #B42318;
+  --color-bad-50: #FDECEC;
+
+  --color-canvas: #F5F7FB;
+  --color-line: #E2E8F0;
+  --color-neutral-600: #64748B;
+}

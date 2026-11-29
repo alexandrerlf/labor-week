@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BookOpen, CalendarClock, Clock, Coffee, Handshake, Moon, Scale, Sun, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, CalendarClock, Clock, Coffee, Handshake, Moon, Scale, Sun, Users } from "lucide-react";
 import { Card, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Regras 5x2" };
@@ -41,43 +41,48 @@ export default function RegrasPage() {
         title="O que muda com a escala 5x2"
         subtitle="Resumo da Emenda Constitucional 141/2026 (fim da 6x1), promulgada em 16/10/2026, e do decreto de novembro que a regulamenta. As regras abaixo são as que o gerador e o verificador do app aplicam."
       />
-      <div className="mb-6 grid gap-3 md:grid-cols-3">
+      {/* Linha do tempo da transição: é uma sequência real de datas */}
+      <ol className="mb-6 grid overflow-hidden rounded-2xl bg-ink-900 text-white md:grid-cols-3">
         {[
-          ["16/12/2026", "Começa a 5x2: 2 folgas e 42h semanais"],
-          ["até 15/12/2027", "Transição: 8h24/dia possível com acordo"],
-          ["16/12/2027", "Limite cai para 40h semanais"],
-        ].map(([d, t]) => (
-          <Card key={d} className="bg-gradient-to-br from-ink-900 to-ink-800 p-5 text-white">
-            <div className="text-xs uppercase tracking-[0.14em] text-gold-500">{d}</div>
-            <div className="mt-1 text-sm">{t}</div>
-          </Card>
+          ["16/12/2026", "Começa a 5x2", "2 folgas por semana e até 42h semanais."],
+          ["Até 15/12/2027", "Transição", "Jornada de 8h24 por dia possível com acordo coletivo."],
+          ["16/12/2027", "Limite de 40h", "O teto semanal cai para 40h."],
+        ].map(([d, t, x], i) => (
+          <li key={d} className={`relative px-5 py-5 md:px-6 ${i > 0 ? "border-t border-white/10 md:border-l md:border-t-0" : ""}`}>
+            <div className="flex items-center gap-2">
+              <span className={`h-2 w-2 rounded-full ${i === 0 ? "bg-brand-500" : "bg-brand-300/60"}`} aria-hidden />
+              <span className="num text-[13px] font-medium text-brand-300">{d}</span>
+            </div>
+            <div className="mt-2 font-semibold">{t}</div>
+            <div className="mt-0.5 text-sm leading-relaxed text-slate-300">{x}</div>
+          </li>
         ))}
-      </div>
+      </ol>
       <div className="grid gap-4 md:grid-cols-2">
         {RULES.map(({ icon: Icon, t, d }) => (
           <Card key={t} className="p-5">
             <div className="flex items-start gap-3">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-ink-800"><Icon size={17} /></div>
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600"><Icon size={18} /></div>
               <div>
                 <div className="font-semibold text-ink-900">{t}</div>
-                <p className="mt-1 text-sm leading-relaxed text-slate-600">{d}</p>
+                <p className="mt-1 text-sm leading-relaxed text-neutral-600">{d}</p>
               </div>
             </div>
           </Card>
         ))}
       </div>
       <Card className="mt-6 p-6">
-        <div className="flex items-center gap-2 font-semibold text-ink-900"><Scale size={17} /> Checklist do gestor</div>
-        <ul className="mt-3 grid gap-2 md:grid-cols-2">
-          {CHECKLIST.map((c) => <li key={c} className="flex gap-2 text-sm text-slate-600"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-500" />{c}</li>)}
+        <div className="flex items-center gap-2 font-semibold text-ink-900"><Scale size={18} className="text-brand-600" /> Checklist do gestor</div>
+        <ul className="mt-4 grid gap-x-6 gap-y-2.5 md:grid-cols-2">
+          {CHECKLIST.map((c) => <li key={c} className="flex gap-2.5 text-sm leading-relaxed text-neutral-600"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-brand-600" />{c}</li>)}
         </ul>
       </Card>
       <Card className="mt-6 p-6">
-        <div className="flex items-center gap-2 font-semibold text-ink-900"><BookOpen size={17} /> Fontes</div>
+        <div className="flex items-center gap-2 font-semibold text-ink-900"><BookOpen size={18} className="text-brand-600" /> Fontes</div>
         <ul className="mt-3 space-y-1.5">
-          {SOURCES.map(([t, u]) => <li key={u}><a className="text-sm text-brand-600 hover:underline" href={u} target="_blank" rel="noreferrer">{t}</a></li>)}
+          {SOURCES.map(([t, u]) => <li key={u}><a className="text-sm font-medium text-brand-600 underline-offset-2 hover:text-brand-700 hover:underline" href={u} target="_blank" rel="noreferrer">{t}</a></li>)}
         </ul>
-        <p className="mt-4 text-xs text-slate-400">Conteúdo informativo, atualizado em novembro de 2026. Não substitui a orientação do RH, do jurídico ou da convenção coletiva do sindicato local. Portarias do Ministério do Trabalho ainda podem detalhar pontos como fiscalização e multas.</p>
+        <p className="mt-5 border-t border-line pt-4 text-xs leading-relaxed text-neutral-600">Conteúdo informativo, atualizado em novembro de 2026. Não substitui a orientação do RH, do jurídico ou da convenção coletiva do sindicato local. Portarias do Ministério do Trabalho ainda podem detalhar pontos como fiscalização e multas.</p>
       </Card>
     </>
   );
