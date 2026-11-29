@@ -7,7 +7,7 @@ PWA para criar e gerenciar a escala do time de acordo com a **EC 141/2026** (fim
 - **Equipe**: cadastro com nome, função, jornada diária (6h, 8h, 8h24 ou outra), folgas preferidas, turno preferido, contatos, férias, atestados e licenças.
 - **Gerador automático 5x2**: um motor de regras determinístico distribui as 2 folgas semanais, os domingos e os turnos e respeita a cobertura mínima por dia. Ajustes manuais ficam travados e são mantidos quando a escala é gerada de novo.
 - **Setor com horário fixo** (modelo pronto em Equipe → "Modelo do setor"): cada pessoa tem o próprio horário (ex.: 8h–14h). Quem "varia 1 semana no mês" entra no **rodízio do fim do dia**: uma pessoa por semana cobre a faixa sem ninguém fixo (ex.: 14h–20h), em ordem contínua entre os meses; quem está de férias passa a vez.
-- **Feriados**: só 2 pessoas trabalham (configurável), em revezamento: quem trabalhou no feriado anterior folga no próximo, depois vai quem trabalhou menos. Botão para cadastrar os feriados nacionais do ano (com a Sexta-feira Santa móvel); estaduais e municipais entram à mão.
+- **Feriados**: só 2 pessoas trabalham (configurável), em revezamento: quem trabalhou no feriado anterior folga no próximo, depois vai quem trabalhou menos. Calendário automático: o app calcula sozinho os feriados nacionais (com a Sexta-feira Santa móvel) e os de Manaus/AM (05/09 e 24/10) de todos os anos. Dá para ignorar um feriado automático ou cadastrar extras à mão (ponte, Carnaval, feriado decretado).
 - **Sábado com horário próprio**: cada dia pode ter horário diferente (ex.: sábado 8h–18h) e turnos próprios (8h–14h e 12h–18h); quem trabalha no sábado é dividido entre eles. As folgas de sábado alternam entre o time.
 - **Feriado com turnos fixos**: um plantão por turno (padrão 8h–14h e 12h–18h).
 - **Aviso ao editar**: se uma mudança manual quebra uma regra (ex.: tirar uma das 2 folgas da semana), aparece um aviso na hora com a opção de desfazer.
@@ -63,6 +63,7 @@ Importe o repositório na Vercel (framework Next.js) e configure as variáveis a
 
 - `src/lib/rules.ts`: regras legais e verificador
 - `src/lib/generator.ts`: gerador da escala 5x2
+- `src/lib/holidays.ts`: calendário automático de feriados (nacionais + Manaus/AM)
 - `src/lib/rotation.ts`: rodízio do fim do dia, revezamento de feriados, feriados nacionais e semanas do mês
 - `src/lib/export.ts`: Excel, PDF, WhatsApp e e-mail
 - `src/lib/store.tsx`: dados locais + sincronização Supabase

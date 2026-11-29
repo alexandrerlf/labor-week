@@ -16,6 +16,8 @@ export type ShiftId = "abertura" | "intermediario" | "fechamento";
 /** Turnos especiais: horário fixo da pessoa e a semana do rodízio de fim do dia */
 export type CellShift = ShiftId | "fixo" | "rodizio" | "feriado" | "dia";
 
+export type HolidayRegion = "manaus" | "nacional" | "nenhum";
+
 export interface Holiday {
   date: string; // YYYY-MM-DD
   name: string;
@@ -77,7 +79,12 @@ export interface Settings {
   /** Horário diferente em dias específicos (ex.: sábado 08:00–18:00). Chave = dia da semana (0 = domingo). */
   dayHours: Partial<Record<number, DayHours>>;
   /** Feriados: um turno por pessoa escalada (ex.: 08:00–14:00 e 12:00–18:00), em revezamento */
+  /** Calendário automático de feriados */
+  holidayRegion: HolidayRegion;
+  /** Feriados extras cadastrados à mão (ex.: ponte, feriado decretado no ano) */
   holidays: Holiday[];
+  /** Datas de feriados automáticos que o gestor decidiu ignorar */
+  skippedHolidays: string[];
   holidayShifts: TimeWindow[];
 }
 

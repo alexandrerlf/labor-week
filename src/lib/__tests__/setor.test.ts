@@ -3,11 +3,12 @@ import { generateSchedule } from "../generator";
 import { newViolations, validate } from "../rules";
 import { defaultSettings, sectorTemplate } from "../defaults";
 import { addDays, range, weekday } from "../dates";
-import { holidayRoster, lateCoverFor, monthSpan, nationalHolidays } from "../rotation";
+import { holidayRoster, lateCoverFor, monthSpan } from "../rotation";
+import { allHolidays, nationalHolidays } from "../holidays";
 import type { Employee, Settings } from "../types";
 
 function setor(): { settings: Settings; employees: Employee[] } {
-  const t = sectorTemplate(2027);
+  const t = sectorTemplate();
   return { settings: { ...defaultSettings(true), weeklyLimit: 42, ...t.settings }, employees: t.employees };
 }
 
@@ -34,7 +35,7 @@ describe("setor com horário fixo", () => {
       }
     }
     // o sábado tem gente e ninguém passa das 18h
-    const holidays = new Set(settings.holidays.map((h) => h.date));
+    const holidays = new Set(allHolidays(settings).map((h) => h.date));
     for (const sat of range(startDate, weeks * 7).filter((d) => weekday(d) === 6 && !holidays.has(d))) {
       const on = employees.map((e) => s.assignments[e.id][sat]).filter((c) => c.status === "trabalho");
       expect(on.length).toBeGreaterThanOrEqual(settings.minStaff[6]);
@@ -148,5 +149,27 @@ describe("setor com horário fixo", () => {
     s.assignments[e.id][folga] = { status: "trabalho", start: "08:00", end: "14:00", hours: 6, locked: true };
     const added = newViolations(before, validate(s, employees, settings));
     expect(added.map((v) => v.code)).toEqual(expect.arrayContaining(["mais_de_5_dias", "duas_folgas"]));
+  });
+
+  it("calendário automático: feriados de Manaus/AM entram sozinhos em qualquer ano", () => {
+    const { settings, employees } = setor();
+    const dates = allHolidays(settings).map((h) => h.date);
+    for (const d of ["2027-09-05", "2027-10-24", "2028-09-05", "2028-10-24", "2030-04-19", "2035-12-25"]) expect(dates).toContain(d);
+    // 05/09/2028 é terça: só 2 pessoas, nos turnos de feriado
+    const s = generateSchedule(employees, settings, monthSpan("2028-09"));
+    const on = employees.filter((e) => s.assignments[e.id]["2028-09-05"].status === "trabalho");
+    expect(on).toHaveLength(2);
+    expect(validate(s, employees, settings).filter((v) => v.severity === "erro")).toEqual([]);
+  });
+
+  it("gestor pode ignorar um feriado automático e cadastrar outro à mão", () => {
+    const { settings } = setor();
+    const custom = { ...settings, skippedHolidays: ["2027-10-24"], holidays: [{ date: "2027-02-08", name: "Carnaval" }] };
+    const dates = allHolidays(custom).map((h) => h.date);
+    expect(dates).not.toContain("2027-10-24");
+    expect(dates).toContain("2027-02-08");
+    const nacional = allHolidays({ ...settings, holidayRegion: "nacional" }).map((h) => h.date);
+    expect(nacional).not.toContain("2027-10-24");
+    expect(nacional).toContain("2027-12-25");
   });
 });

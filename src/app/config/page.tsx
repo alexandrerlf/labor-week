@@ -7,7 +7,8 @@ import { emptyWorkspace } from "@/lib/defaults";
 import { brDate, fromMinutes, todayLocal, toMinutes, WEEKDAY_SHORT, weekday } from "@/lib/dates";
 import { defaultShifts } from "@/lib/generator";
 import { LEGAL } from "@/lib/rules";
-import { holidayRoster, nationalHolidays } from "@/lib/rotation";
+import { holidayRoster } from "@/lib/rotation";
+import { allHolidays, REGIONS } from "@/lib/holidays";
 import { useStore } from "@/lib/store";
 import type { DayHours, Holiday, Settings, TimeWindow, Weekday, Workspace } from "@/lib/types";
 
@@ -134,13 +135,31 @@ function SectorRotation() {
   const names = new Map(ws.employees.map((e) => [e.id, e.name.split(" ")[0]]));
   const roster = holidayRoster(ws.employees, s);
   const byDate = new Map(roster.map((r) => [r.holiday.date, r.workers]));
-  const holidays = [...s.holidays].sort((a, b) => a.date.localeCompare(b.date));
-  const upcoming = holidays.filter((h) => h.date >= today);
-  const past = holidays.length - upcoming.length;
+  const [showAll, setShowAll] = useState(false);
+  const holidays = allHolidays(s);
+  const limit = `${year + 1}-12-31`;
+  const upcoming = holidays.filter((h) => h.date >= today && (showAll || h.date <= limit));
+  const skipped = [...(s.skippedHolidays ?? [])].filter((d) => d >= today).sort();
   const addMany = (list: Holiday[]) => {
-    const known = new Set(s.holidays.map((h) => h.date));
-    set("holidays", [...s.holidays, ...list.filter((h) => !known.has(h.date))]);
+    const known = new Set(holidays.map((h) => h.date));
+    const fresh = list.filter((h) => !known.has(h.date));
+    update((w) => ({
+      ...w,
+      settings: {
+        ...w.settings,
+        holidays: [...w.settings.holidays, ...fresh],
+        skippedHolidays: (w.settings.skippedHolidays ?? []).filter((d) => !list.some((h) => h.date === d)),
+      },
+    }));
   };
+  const removeHoliday = (date: string, auto: boolean) =>
+    update((w) => ({
+      ...w,
+      settings: auto
+        ? { ...w.settings, skippedHolidays: [...(w.settings.skippedHolidays ?? []), date] }
+        : { ...w.settings, holidays: w.settings.holidays.filter((x) => x.date !== date) },
+    }));
+  const restore = (date: string) => set("skippedHolidays", (s.skippedHolidays ?? []).filter((d) => d !== date));
 
   return (
     <Card className="space-y-5 p-6 xl:col-span-2">
@@ -166,12 +185,14 @@ function SectorRotation() {
 
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-600">Feriados ({upcoming.length} próximos{past ? `, ${past} passados` : ""})</span>
-            <div className="flex gap-1.5">
-              <Button size="sm" variant="secondary" onClick={() => addMany(nationalHolidays(year))}>Nacionais {year}</Button>
-              <Button size="sm" variant="secondary" onClick={() => addMany(nationalHolidays(year + 1))}>Nacionais {year + 1}</Button>
-            </div>
+            <span className="text-xs font-medium text-slate-600">Feriados automáticos</span>
+            <select className="input w-auto py-1.5 text-xs" value={s.holidayRegion ?? "manaus"} onChange={(e) => set("holidayRegion", e.target.value as Settings["holidayRegion"])} aria-label="Calendário de feriados">
+              {REGIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
           </div>
+          <p className="mb-2 text-[11px] text-slate-500">
+            O app calcula sozinho os feriados de todos os anos (inclusive a Sexta-feira Santa). Acrescente abaixo os decretados no ano (ex.: ponte, Carnaval se o setor fechar).
+          </p>
           <div className="mb-2 grid grid-cols-[auto_1fr_auto] gap-2">
             <input type="date" className="input" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} aria-label="Data do feriado" />
             <input className="input" placeholder="Nome (ex.: Aniversário da cidade)" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
@@ -181,21 +202,30 @@ function SectorRotation() {
             {upcoming.length === 0 && <p className="px-3 py-3 text-xs text-slate-500">Nenhum feriado futuro cadastrado.</p>}
             {upcoming.map((h) => {
               const workers = byDate.get(h.date);
+              const auto = "auto" in h && h.auto;
               return (
                 <div key={h.date} className="flex items-center gap-3 px-3 py-2 text-sm">
                   <span className="tabular w-24 shrink-0 text-slate-500">{WEEKDAY_SHORT[weekday(h.date)]} {brDate(h.date).slice(0, 5)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-ink-900">{h.name}</span>
+                    <span className="block truncate text-ink-900">{h.name} {!auto && <Badge className="ml-1">extra</Badge>}</span>
                     <span className="block truncate text-[11px] text-slate-500">
                       {workers ? (workers.length ? `Trabalham: ${workers.map((id) => names.get(id)).join(" e ")}` : "Ninguém disponível") : "Setor fechado neste dia"}
                     </span>
                   </span>
-                  <button className="text-slate-400 hover:text-bad-600" onClick={() => set("holidays", s.holidays.filter((x) => x.date !== h.date))} aria-label={`Remover ${h.name}`}>
+                  <button className="text-slate-400 hover:text-bad-600" onClick={() => removeHoliday(h.date, auto)} aria-label={`${auto ? "Ignorar" : "Remover"} ${h.name}`} title={auto ? "Ignorar este feriado (o setor abre normalmente)" : "Remover"}>
                     <Trash2 size={15} />
                   </button>
                 </div>
               );
             })}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+            <button type="button" className="underline" onClick={() => setShowAll(!showAll)}>{showAll ? `Mostrar só até ${year + 1}` : "Mostrar anos seguintes"}</button>
+            {skipped.map((d) => (
+              <button key={d} type="button" className="rounded-full bg-slate-100 px-2 py-0.5" onClick={() => restore(d)} title="Voltar a considerar este feriado">
+                Ignorado: {brDate(d).slice(0, 5)} · restaurar
+              </button>
+            ))}
           </div>
         </div>
       </div>

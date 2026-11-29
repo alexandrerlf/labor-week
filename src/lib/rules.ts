@@ -1,4 +1,5 @@
 import { addDays, brDate, fromMinutes, inRange, range, toMinutes, weekday } from "./dates";
+import { allHolidays } from "./holidays";
 import type { Absence, Cell, Employee, Schedule, Settings, Violation } from "./types";
 
 /**
@@ -151,7 +152,7 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
   }
 
   // cobertura mínima (em feriados, o mínimo é a equipe de feriado)
-  const holidays = new Map((settings.holidays ?? []).map((h) => [h.date, h.name]));
+  const holidays = new Map(allHolidays(settings).map((h) => [h.date, h.name]));
   for (const d of days) {
     const wdIdx = weekday(d);
     if (!settings.openDays.includes(wdIdx)) continue;

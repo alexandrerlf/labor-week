@@ -1,4 +1,5 @@
-import { addDays, mondayOf, parse, range, toMinutes, weekday } from "./dates";
+import { mondayOf, parse, range, toMinutes, weekday } from "./dates";
+import { allHolidays } from "./holidays";
 import { absenceOn } from "./rules";
 import type { Employee, Holiday, Settings } from "./types";
 
@@ -50,7 +51,7 @@ export interface HolidayAssignment {
 
 /** Escala de todos os feriados cadastrados (em ordem), aplicando o revezamento. */
 export function holidayRoster(employees: Employee[], settings: Settings): HolidayAssignment[] {
-  const holidays = [...settings.holidays]
+  const holidays = allHolidays(settings)
     .filter((h) => settings.openDays.includes(weekday(h.date)))
     .sort((a, b) => a.date.localeCompare(b.date));
   const pool = employees.filter((e) => e.active && e.worksHolidays !== false);
@@ -94,46 +95,6 @@ export function holidayRoster(employees: Employee[], settings: Settings): Holida
     out.push({ holiday: h, workers });
   });
   return out;
-}
-
-export function holidayOn(settings: Settings, date: string): Holiday | undefined {
-  return settings.holidays.find((h) => h.date === date);
-}
-
-/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher) */
-function easter(year: number): string {
-  const a = year % 19;
-  const b = Math.floor(year / 100);
-  const c = year % 100;
-  const d = Math.floor(b / 4);
-  const e = b % 4;
-  const f = Math.floor((b + 8) / 25);
-  const g = Math.floor((b - f + 1) / 3);
-  const h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4);
-  const k = c % 4;
-  const l = (32 + 2 * e + 2 * i - h - k) % 7;
-  const m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31);
-  const day = ((h + l - 7 * m + 114) % 31) + 1;
-  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-}
-
-/** Feriados nacionais (Lei 662/1949 e alterações). Feriados estaduais e municipais são cadastrados à mão. */
-export function nationalHolidays(year: number): Holiday[] {
-  const y = String(year);
-  return [
-    { date: `${y}-01-01`, name: "Confraternização Universal" },
-    { date: addDays(easter(year), -2), name: "Sexta-feira Santa" },
-    { date: `${y}-04-21`, name: "Tiradentes" },
-    { date: `${y}-05-01`, name: "Dia do Trabalho" },
-    { date: `${y}-09-07`, name: "Independência" },
-    { date: `${y}-10-12`, name: "Nossa Senhora Aparecida" },
-    { date: `${y}-11-02`, name: "Finados" },
-    { date: `${y}-11-15`, name: "Proclamação da República" },
-    { date: `${y}-11-20`, name: "Dia Nacional de Zumbi e da Consciência Negra" },
-    { date: `${y}-12-25`, name: "Natal" },
-  ].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** Semanas (segunda a domingo) que cobrem o mês `YYYY-MM` inteiro. */

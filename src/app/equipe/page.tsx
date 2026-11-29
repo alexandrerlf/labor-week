@@ -77,7 +77,7 @@ export default function EquipePage() {
   const weekly = (e: Employee) => Math.min(daily(e), ws.settings.dailyLimit) * 5;
   const loadSector = () => {
     if (ws.employees.length && !confirm("Substituir a equipe e o horário de funcionamento pelo modelo do setor (8 pessoas, seg a sex, 8h às 20h)?")) return;
-    const t = sectorTemplate(Number(today.slice(0, 4)));
+    const t = sectorTemplate();
     update((w) => ({ ...w, employees: t.employees, settings: { ...w.settings, ...t.settings } }));
   };
 

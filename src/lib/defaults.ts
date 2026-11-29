@@ -1,6 +1,5 @@
 import { addDays, mondayOf, todayLocal } from "./dates";
 import { defaultShifts, uid } from "./generator";
-import { nationalHolidays } from "./rotation";
 import { LEGAL } from "./rules";
 import type { Employee, Settings, Workspace } from "./types";
 
@@ -23,7 +22,9 @@ export function defaultSettings(stable = false): Settings {
     lateShiftStart: "14:00",
     lateShiftEnd: closeTime,
     dayHours: {},
+    holidayRegion: "manaus",
     holidays: [],
+    skippedHolidays: [],
     holidayShifts: [
       { start: "08:00", end: "14:00" },
       { start: "12:00", end: "18:00" },
@@ -90,7 +91,7 @@ export function emptyWorkspace(stable = false): Workspace {
  * Cada pessoa trabalha 5 dias e folga 2 (domingo + 1 dia escolhido pelo gerador).
  * Em feriados trabalham 2 pessoas, em revezamento: uma das 8h às 14h e outra das 12h às 18h.
  */
-export function sectorTemplate(year: number): { settings: Partial<Settings>; employees: Employee[] } {
+export function sectorTemplate(): { settings: Partial<Settings>; employees: Employee[] } {
   const people: [string, string, string, boolean][] = [
     ["Helena", "08:00", "14:00", false],
     ["Emanuela", "08:00", "14:00", true],
@@ -119,7 +120,7 @@ export function sectorTemplate(year: number): { settings: Partial<Settings>; emp
         { start: "08:00", end: "14:00" },
         { start: "12:00", end: "18:00" },
       ],
-      holidays: [...nationalHolidays(year), ...nationalHolidays(year + 1)],
+      holidayRegion: "manaus",
     },
     employees: people.map(([name, fixedStart, fixedEnd, rotatesLate]) =>
       newEmployee({ name, role: "Atendimento", gender: name === "Isaac" ? "M" : "F", dailyHours: 6, fixedStart, fixedEnd, rotatesLate }),

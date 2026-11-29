@@ -10,6 +10,7 @@ import { addDays, brDate, brShort, hoursLabel, mondayOf, todayLocal, WEEKDAY_SHO
 import { download, exportExcel, exportPdf, mailtoUrl, scheduleText, shareFile, whatsappUrl, cellText } from "@/lib/export";
 import { generateSchedule } from "@/lib/generator";
 import { cellHours, endTime, LEGAL, newViolations, validate } from "@/lib/rules";
+import { holidayOn } from "@/lib/holidays";
 import { hasFixedHours, monthSpan, windowHours } from "@/lib/rotation";
 import { useStore } from "@/lib/store";
 import { useActiveSchedule } from "@/lib/useSchedule";
@@ -209,7 +210,7 @@ export default function EscalaPage() {
                       const wd = weekday(d);
                       const open = ws.settings.openDays.includes(wd);
                       const count = employees.filter((e) => schedule.assignments[e.id]?.[d]?.status === "trabalho").length;
-                      const holiday = ws.settings.holidays.find((h) => h.date === d);
+                      const holiday = holidayOn(ws.settings, d);
                       const min = holiday ? ws.settings.holidayShifts.length : (ws.settings.minStaff[wd] ?? 0);
                       return (
                         <th key={d} className={`px-2 py-3 text-center ${wd === 0 ? "bg-gold-100/40" : ""} ${holiday ? "bg-[#f3e8ff]/60" : ""}`} title={holiday?.name}>
@@ -428,7 +429,7 @@ function CellEditor({ employee, date, cell, onClose, onSet }: { employee: Employ
   const special: { id: "fixo" | "rodizio" | "feriado" | "dia"; label: string; start: string; end: string }[] = [];
   if (hasFixedHours(employee)) special.push({ id: "fixo", label: "Horário fixo", start: employee.fixedStart!, end: employee.fixedEnd! });
   if (ws.settings.lateShiftStart && ws.settings.lateShiftEnd) special.push({ id: "rodizio", label: "Rodízio fim do dia", start: ws.settings.lateShiftStart, end: ws.settings.lateShiftEnd });
-  const isHoliday = ws.settings.holidays.some((h) => h.date === date);
+  const isHoliday = !!holidayOn(ws.settings, date);
   const dayShifts = isHoliday ? ws.settings.holidayShifts : (ws.settings.dayHours?.[weekday(date)]?.shifts ?? []);
   special.unshift(...dayShifts.map((t) => ({ id: isHoliday ? ("feriado" as const) : ("dia" as const), label: isHoliday ? "Plantão de feriado" : "Turno do dia", start: t.start, end: t.end })));
   return (
@@ -454,7 +455,7 @@ function CellEditor({ employee, date, cell, onClose, onSet }: { employee: Employ
           <span className="font-medium text-ok-600">Folga</span>
           <span className="text-xs text-slate-500">descanso semanal remunerado</span>
         </button>
-        {ws.settings.holidays.some((h) => h.date === date) && (
+        {isHoliday && (
           <button onClick={() => onSet({ status: "feriado", locked: true })} className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition hover:border-[#7e22ce] ${cell?.status === "feriado" ? "border-[#7e22ce] bg-[#f3e8ff]" : "border-line"}`}>
             <span className="font-medium text-[#7e22ce]">Feriado</span>
             <span className="text-xs text-slate-500">não trabalha no feriado</span>
