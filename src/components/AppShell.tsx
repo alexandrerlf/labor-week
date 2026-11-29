@@ -19,7 +19,7 @@ const NAV = [
 ];
 
 export function Logo({ compact = false }: { compact?: boolean }) {
-  return compact ? <BrandMark size={32} /> : <BrandLockup tone="dark" size={34} />;
+  return compact ? <BrandMark size={32} /> : <BrandLockup tone="dark" size={52} />;
 }
 
 function SyncBadge({ compact = false }: { compact?: boolean }) {
@@ -139,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between bg-ink-900 px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] md:hidden">
-          <BrandLockup tone="dark" size={30} tagline={false} />
+          <BrandLockup tone="dark" size={40} />
           <div className="flex items-center gap-0.5">
             <span className="px-2"><SyncBadge compact /></span>
             <button onClick={openInstallHelp} className="grid h-9 w-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white" aria-label="Instalar app"><Download size={18} /></button>

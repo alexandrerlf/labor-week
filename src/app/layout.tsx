@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Inter } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import { StoreProvider } from "@/lib/store";
 import "./globals.css";
 
-const sans = Inter({ variable: "--font-sans-app", subsets: ["latin"] });
-const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const sans = Plus_Jakarta_Sans({ variable: "--font-sans-app", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: { default: "Escala Certa · Escala 5x2", template: "%s · Escala Certa" },
@@ -24,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${sans.variable} ${mono.variable} antialiased`}>
+    <html lang="pt-BR" className={`${sans.variable} antialiased`}>
       <body>
         <StoreProvider>
           <AppShell>{children}</AppShell>

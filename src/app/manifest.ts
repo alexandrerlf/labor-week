@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Escala Certa · Escala 5x2",
     short_name: "Escala Certa",
-    description: "Gestão de jornada com clareza e confiança: escala 5x2, folgas, rodízios e feriados do seu time.",
+    description: "Organização que funciona. Sempre. Escala 5x2, folgas, rodízios e feriados do seu time.",
     start_url: "/",
     display: "standalone",
     background_color: "#F5F7FB",

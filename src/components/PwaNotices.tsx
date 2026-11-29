@@ -146,7 +146,7 @@ export function PwaNotices() {
               <X size={16} />
             </button>
             <div className="flex items-start gap-3">
-              <BrandMark size={44} />
+              <BrandMark size={44} variant="icon" />
               <div className="min-w-0 pr-6">
                 <div className="font-semibold text-ink-900">Instale o Escala Certa</div>
                 <p className="mt-0.5 text-xs text-slate-500">Use como um aplicativo, direto da tela inicial.</p>

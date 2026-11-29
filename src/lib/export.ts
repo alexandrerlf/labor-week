@@ -124,7 +124,7 @@ export async function exportPdf(s: Schedule, employees: Employee[], settings: Se
           data.cell.styles.fontStyle = "bold";
         } else if (/FÉRIAS|ATESTADO|LICENÇA|AUSENTE|FOLGA EXTRA/.test(t)) {
           data.cell.styles.fillColor = [255, 247, 230];
-          data.cell.styles.textColor = [161, 98, 7];
+          data.cell.styles.textColor = [180, 83, 9];
         }
       },
     });

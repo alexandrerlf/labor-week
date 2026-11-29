@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, CalendarCheck2, CalendarOff, Coffee, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarCheck2, Check, CalendarOff, Coffee, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
 import { Avatar, Badge, Button, Card, CardHeader, PageHeader, Stat } from "@/components/ui";
 import { addDays, brDate, brShort, hoursLabel, mondayOf, todayLocal, toMinutes, WEEKDAY_LONG, WEEKDAY_SHORT, weekday } from "@/lib/dates";
 import { demoEmployees } from "@/lib/defaults";
@@ -101,7 +101,7 @@ export default function Painel() {
         subtitle={
           inSchedule ? (
             <span className="inline-flex items-center gap-2">
-              <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok-600 opacity-40" /><span className="relative inline-flex h-2 w-2 rounded-full bg-ok-600" /></span>
+              <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok-500 opacity-40" /><span className="relative inline-flex h-2 w-2 rounded-full bg-ok-500" /></span>
               <span><span className="num font-semibold text-ink-900">{onShiftNow.length}</span> {onShiftNow.length === 1 ? "pessoa em turno agora" : "pessoas em turno agora"}</span>
             </span>
           ) : schedule ? `A escala ativa começa em ${brDate(schedule.startDate)}. Mostrando o primeiro dia.` : "Gere a primeira escala para ver o painel."
@@ -185,7 +185,12 @@ export default function Painel() {
           <Card className="p-5">
             <CardHeader title="Alertas da escala" action={errors.length === 0 && schedule ? <Badge tone="ok">Dentro da regra</Badge> : undefined} />
             {!schedule && <p className="text-sm text-neutral-600">Gere uma escala para ver os alertas.</p>}
-            {schedule && violations.length === 0 && <p className="text-sm text-neutral-600">Nenhum alerta. Equipe com 2 folgas por semana e cobertura completa.</p>}
+            {schedule && violations.length === 0 && (
+              <div className="flex items-center gap-3 rounded-xl bg-ok-50 px-3.5 py-3">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ok-500 text-white"><Check size={17} strokeWidth={3} /></span>
+              <span className="text-sm leading-snug"><b className="block font-bold text-ink-900">Tudo certo!</b><span className="text-neutral-600">Sua escala está atualizada e dentro da regra.</span></span>
+              </div>
+            )}
             <div className="space-y-2">
               {violations.slice(0, 4).map((v, i) => (
                 <div key={i} className={`flex gap-2 rounded-lg px-3 py-2 text-[13px] leading-relaxed ${v.severity === "erro" ? "bg-bad-50 text-bad-600" : "bg-warn-50 text-warn-600"}`}>

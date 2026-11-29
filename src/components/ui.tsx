@@ -85,7 +85,7 @@ export function Badge({ tone = "neutral", children, className = "" }: { tone?: k
 
 export function Stat({ label, value, hint, icon, tone = "neutral" }: { label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: "neutral" | "ok" | "warn" | "bad" }) {
   const accent = { neutral: "text-neutral-600", ok: "text-ok-600", warn: "text-warn-600", bad: "text-bad-600" }[tone];
-  const dot = { neutral: "bg-slate-300", ok: "bg-ok-600", warn: "bg-warn-600", bad: "bg-bad-600" }[tone];
+  const dot = { neutral: "bg-slate-300", ok: "bg-ok-500", warn: "bg-warn-500", bad: "bg-bad-600" }[tone];
   return (
     <Card className="p-4 md:p-5">
       <div className="flex items-center justify-between gap-2">

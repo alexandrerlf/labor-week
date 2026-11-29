@@ -1,5 +1,5 @@
 // Service worker simples: o app abre mesmo sem internet (dados ficam no aparelho).
-const CACHE = "escala-certa-v3";
+const CACHE = "escala-certa-v4";
 const SHELL = ["/", "/escala", "/equipe", "/regras", "/config", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {

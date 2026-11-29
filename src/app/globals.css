@@ -6,7 +6,6 @@
   --color-line-strong: #CBD5E1;
   --color-surface-muted: #F8FAFC;
   --color-ink-600: #334E7E;
-  --color-brand-100: #DBEAFE;
 }
 
 html,
@@ -17,7 +16,6 @@ body {
 
 body {
   font-family: var(--font-sans-app), system-ui, sans-serif;
-  font-feature-settings: "cv11", "ss01";
   -webkit-tap-highlight-color: transparent;
   text-rendering: optimizeLegibility;
 }
@@ -57,11 +55,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Horários e contagens da escala: Geist Mono, como pede o guia */
+/* Horários e contagens da escala: algarismos tabulares para alinhar colunas */
 .num {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+  font-feature-settings: "tnum";
+  letter-spacing: -0.005em;
 }
 
 @media (prefers-reduced-motion: reduce) {

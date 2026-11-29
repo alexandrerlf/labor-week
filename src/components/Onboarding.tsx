@@ -157,7 +157,7 @@ export function Onboarding() {
         </div>
         <div className="px-6 pb-2 pt-5 text-center">
           {i === 0 ? (
-            <BrandMark size={56} className="mx-auto mb-4" />
+            <BrandMark size={64} variant="icon" className="mx-auto mb-4" />
           ) : (
             <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600">{step.icon}</div>
           )}

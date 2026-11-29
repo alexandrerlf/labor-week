@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle, CalendarRange, CheckCircle2, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Lock, Mail, MessageCircle, Printer, Share2, Sparkles, Unlock, Wand2,
+  AlertTriangle, CalendarRange, Check, CheckCircle2, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Lock, Mail, MessageCircle, Printer, Share2, Sparkles, Unlock, Wand2,
 } from "lucide-react";
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, Modal, PageHeader, Segmented } from "@/components/ui";
 import { addDays, brDate, brShort, hoursLabel, mondayOf, todayLocal, WEEKDAY_SHORT, weekday } from "@/lib/dates";
@@ -270,10 +270,15 @@ export default function EscalaPage() {
                 <div className="num text-sm text-neutral-600">/100</div>
               </div>
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                <div className={`h-full rounded-full ${score >= 90 ? "bg-ok-600" : score >= 70 ? "bg-warn-600" : "bg-bad-600"}`} style={{ width: `${score}%` }} />
+                <div className={`h-full rounded-full ${score >= 90 ? "bg-ok-500" : score >= 70 ? "bg-warn-500" : "bg-bad-600"}`} style={{ width: `${score}%` }} />
               </div>
               <div className="mt-4 max-h-[420px] space-y-2 overflow-y-auto pr-1">
-                {violations.length === 0 && <p className="text-sm leading-relaxed text-neutral-600">Todas as pessoas têm 2 folgas por semana, até {ws.settings.weeklyLimit}h, folga até o 7º dia, rodízio de domingos e 11h entre jornadas.</p>}
+                {violations.length === 0 && (
+                  <div className="flex items-center gap-3 rounded-xl bg-ok-50 px-3.5 py-3">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ok-500 text-white"><Check size={17} strokeWidth={3} /></span>
+                    <span className="text-sm leading-snug"><b className="block font-bold text-ink-900">Tudo certo!</b><span className="text-neutral-600">Todas as pessoas têm 2 folgas por semana, até {ws.settings.weeklyLimit}h, folga até o 7º dia, rodízio de domingos e 11h entre jornadas.</span></span>
+                  </div>
+                )}
                 {[...errors, ...alerts].slice(0, 40).map((v, i) => (
                   <div key={i} className={`rounded-lg px-3 py-2 text-[13px] leading-relaxed ${v.severity === "erro" ? "bg-bad-50 text-bad-600" : "bg-warn-50 text-warn-600"}`}>{v.message}</div>
                 ))}
