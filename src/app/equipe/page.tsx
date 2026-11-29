@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import { CalendarOff, Pencil, Plus, Search, Trash2, UserPlus, Users } from "lucide-react";
 import { Avatar, Badge, Button, Card, EmptyState, Field, Modal, PageHeader, Segmented } from "@/components/ui";
-import { demoEmployees, newEmployee } from "@/lib/defaults";
+import { demoEmployees, newEmployee, sectorTemplate } from "@/lib/defaults";
 import { brDate, hoursLabel, todayLocal, WEEKDAY_SHORT } from "@/lib/dates";
 import { uid } from "@/lib/generator";
+import { hasFixedHours, windowHours } from "@/lib/rotation";
 import { useStore } from "@/lib/store";
 import type { Absence, AbsenceType, Employee, Weekday } from "@/lib/types";
 
@@ -42,7 +43,13 @@ export default function EquipePage() {
     setEditing(null);
   };
 
-  const weekly = (e: Employee) => Math.min(e.dailyHours, ws.settings.dailyLimit) * 5;
+  const daily = (e: Employee) => (hasFixedHours(e) ? windowHours(e.fixedStart!, e.fixedEnd!) : e.dailyHours);
+  const weekly = (e: Employee) => Math.min(daily(e), ws.settings.dailyLimit) * 5;
+  const loadSector = () => {
+    if (ws.employees.length && !confirm("Substituir a equipe e o horário de funcionamento pelo modelo do setor (8 pessoas, seg a sex, 8h às 20h)?")) return;
+    const t = sectorTemplate(Number(today.slice(0, 4)));
+    update((w) => ({ ...w, employees: t.employees, settings: { ...w.settings, ...t.settings } }));
+  };
 
   return (
     <>
@@ -52,6 +59,7 @@ export default function EquipePage() {
         subtitle="Cadastre cada pessoa com a jornada diária, folgas preferidas e ausências. O gerador usa esses dados para montar a escala 5x2."
         actions={
           <>
+            <Button variant="secondary" onClick={loadSector}>Modelo do setor (horário fixo)</Button>
             {ws.employees.length === 0 && (
               <Button variant="secondary" onClick={() => update((w) => ({ ...w, employees: demoEmployees() }))}>
                 Carregar time de exemplo
@@ -94,10 +102,12 @@ export default function EquipePage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-ink-900">{e.name}</span>
                       {!e.active && <Badge>Inativo</Badge>}
+                      {e.rotatesLate && <Badge tone="brand">Rodízio fim do dia</Badge>}
+                      {e.worksHolidays === false && <Badge>Sem feriados</Badge>}
                       {current && <Badge tone="warn">{absLabel(current.type)} até {brDate(current.end)}</Badge>}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500">
-                      {e.role} · {hoursLabel(e.dailyHours)}/dia · {hoursLabel(weekly(e))}/semana
+                      {e.role} · {hasFixedHours(e) ? `${e.fixedStart}–${e.fixedEnd}` : `${hoursLabel(e.dailyHours)}/dia`} · {hoursLabel(weekly(e))}/semana
                       {e.preferredOff.length > 0 && <> · prefere folga {e.preferredOff.map((d) => WEEKDAY_SHORT[d]).join(", ")}</>}
                     </div>
                   </div>
@@ -145,7 +155,15 @@ function EmployeeForm({ initial, isNew, dailyLimit, onClose, onSave, onDelete }:
         <>
           {!isNew && <Button variant="danger" icon={<Trash2 size={15} />} onClick={onDelete} className="mr-auto">Remover</Button>}
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button disabled={!e.name.trim()} onClick={() => onSave({ ...e, name: e.name.trim() })}>Salvar</Button>
+          <Button
+            disabled={!e.name.trim() || !!e.fixedStart !== !!e.fixedEnd}
+            onClick={() => {
+              const fixed = e.fixedStart && e.fixedEnd ? Math.min(windowHours(e.fixedStart, e.fixedEnd), dailyLimit) : null;
+              onSave({ ...e, name: e.name.trim(), dailyHours: fixed ?? e.dailyHours, fixedStart: e.fixedStart || undefined, fixedEnd: e.fixedEnd || undefined });
+            }}
+          >
+            Salvar
+          </Button>
         </>
       }
     >
@@ -194,6 +212,23 @@ function EmployeeForm({ initial, isNew, dailyLimit, onClose, onSave, onDelete }:
             <option value="fechamento">Fechamento</option>
           </select>
         </Field>
+        <Field label="Horário fixo (opcional)" hint="Preencha se a pessoa tem sempre o mesmo horário (ex.: 08:00 às 14:00). Substitui o turno.">
+          <div className="flex items-center gap-2">
+            <input type="time" className="input" value={e.fixedStart ?? ""} onChange={(x) => set("fixedStart", x.target.value)} aria-label="Entrada" />
+            <span className="text-xs text-slate-400">às</span>
+            <input type="time" className="input" value={e.fixedEnd ?? ""} onChange={(x) => set("fixedEnd", x.target.value)} aria-label="Saída" />
+          </div>
+        </Field>
+        <div className="space-y-2 pt-5">
+          <label className="flex items-start gap-2 text-sm text-slate-600">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink-900" checked={!!e.rotatesLate} onChange={(x) => set("rotatesLate", x.target.checked)} />
+            <span>Varia 1 semana no mês: entra no rodízio que cobre o fim do dia</span>
+          </label>
+          <label className="flex items-start gap-2 text-sm text-slate-600">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink-900" checked={e.worksHolidays !== false} onChange={(x) => set("worksHolidays", x.target.checked)} />
+            <span>Pode trabalhar em feriados (revezamento)</span>
+          </label>
+        </div>
         <Field label="WhatsApp (opcional)">
           <input className="input" inputMode="tel" value={e.phone ?? ""} onChange={(x) => set("phone", x.target.value)} placeholder="(92) 9 9999-9999" />
         </Field>

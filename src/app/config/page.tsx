@@ -1,14 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Cloud, Download, LogOut, RotateCcw, Upload } from "lucide-react";
+import { CalendarHeart, Cloud, Download, LogOut, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import { Badge, Button, Card, Field, PageHeader, Segmented } from "@/components/ui";
 import { emptyWorkspace } from "@/lib/defaults";
-import { WEEKDAY_SHORT } from "@/lib/dates";
+import { brDate, todayLocal, WEEKDAY_SHORT, weekday } from "@/lib/dates";
 import { defaultShifts } from "@/lib/generator";
 import { LEGAL } from "@/lib/rules";
+import { holidayRoster, nationalHolidays } from "@/lib/rotation";
 import { useStore } from "@/lib/store";
-import type { Settings, Weekday, Workspace } from "@/lib/types";
+import type { Holiday, Settings, Weekday, Workspace } from "@/lib/types";
 
 export default function ConfigPage() {
   const { ws, update, replace, cloudEnabled, session, signIn, signOut, sync } = useStore();
@@ -77,6 +78,8 @@ export default function ConfigPage() {
           </label>
         </Card>
 
+        <SectorRotation />
+
         <Card className="space-y-4 p-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 font-semibold text-ink-900"><Cloud size={17} /> Nuvem e painel ao vivo</div>
@@ -116,5 +119,85 @@ export default function ConfigPage() {
         </Card>
       </div>
     </>
+  );
+}
+
+function SectorRotation() {
+  const { ws, update } = useStore();
+  const s = ws.settings;
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => update((w) => ({ ...w, settings: { ...w.settings, [k]: v } }));
+  const today = todayLocal();
+  const year = Number(today.slice(0, 4));
+  const [draft, setDraft] = useState<Holiday>({ date: today, name: "" });
+  const rotating = ws.employees.filter((e) => e.active && e.rotatesLate);
+  const names = new Map(ws.employees.map((e) => [e.id, e.name.split(" ")[0]]));
+  const roster = holidayRoster(ws.employees, s);
+  const byDate = new Map(roster.map((r) => [r.holiday.date, r.workers]));
+  const holidays = [...s.holidays].sort((a, b) => a.date.localeCompare(b.date));
+  const upcoming = holidays.filter((h) => h.date >= today);
+  const past = holidays.length - upcoming.length;
+  const addMany = (list: Holiday[]) => {
+    const known = new Set(s.holidays.map((h) => h.date));
+    set("holidays", [...s.holidays, ...list.filter((h) => !known.has(h.date))]);
+  };
+
+  return (
+    <Card className="space-y-5 p-6 xl:col-span-2">
+      <div className="flex items-center gap-2 font-semibold text-ink-900"><CalendarHeart size={17} /> Rodízio do fim do dia e feriados</div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="space-y-3">
+          <Field label="Faixa coberta pelo rodízio" hint="Uma pessoa por semana sai do horário fixo e cobre esta faixa. Marque quem participa em Equipe (“varia 1 semana no mês”).">
+            <div className="flex items-center gap-2">
+              <input type="time" className="input" value={s.lateShiftStart} onChange={(e) => set("lateShiftStart", e.target.value)} aria-label="Início do rodízio" />
+              <span className="text-xs text-slate-400">às</span>
+              <input type="time" className="input" value={s.lateShiftEnd} onChange={(e) => set("lateShiftEnd", e.target.value)} aria-label="Fim do rodízio" />
+            </div>
+          </Field>
+          <p className="text-xs text-slate-500">
+            {rotating.length === 0
+              ? "Ninguém marcado no rodízio ainda."
+              : <>No rodízio ({rotating.length}): {rotating.map((e) => e.name.split(" ")[0]).join(" → ")}. A ordem continua de um mês para o outro; quem está de férias na semana passa a vez.</>}
+          </p>
+          <Field label="Pessoas trabalhando em feriado" hint="Revezamento: quem trabalhou no feriado anterior folga no próximo; depois, quem trabalhou menos feriados.">
+            <input type="number" min={0} max={20} className="input w-24" value={s.holidayStaff} onChange={(e) => set("holidayStaff", Math.max(0, Number(e.target.value) || 0))} />
+          </Field>
+        </div>
+
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-slate-600">Feriados ({upcoming.length} próximos{past ? `, ${past} passados` : ""})</span>
+            <div className="flex gap-1.5">
+              <Button size="sm" variant="secondary" onClick={() => addMany(nationalHolidays(year))}>Nacionais {year}</Button>
+              <Button size="sm" variant="secondary" onClick={() => addMany(nationalHolidays(year + 1))}>Nacionais {year + 1}</Button>
+            </div>
+          </div>
+          <div className="mb-2 grid grid-cols-[auto_1fr_auto] gap-2">
+            <input type="date" className="input" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} aria-label="Data do feriado" />
+            <input className="input" placeholder="Nome (ex.: Aniversário da cidade)" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            <Button variant="secondary" icon={<Plus size={15} />} disabled={!draft.date} onClick={() => { addMany([{ date: draft.date, name: draft.name.trim() || "Feriado" }]); setDraft({ ...draft, name: "" }); }} aria-label="Adicionar feriado" />
+          </div>
+          <div className="max-h-72 divide-y divide-line overflow-y-auto rounded-xl border border-line">
+            {upcoming.length === 0 && <p className="px-3 py-3 text-xs text-slate-500">Nenhum feriado futuro cadastrado.</p>}
+            {upcoming.map((h) => {
+              const workers = byDate.get(h.date);
+              return (
+                <div key={h.date} className="flex items-center gap-3 px-3 py-2 text-sm">
+                  <span className="tabular w-24 shrink-0 text-slate-500">{WEEKDAY_SHORT[weekday(h.date)]} {brDate(h.date).slice(0, 5)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-ink-900">{h.name}</span>
+                    <span className="block truncate text-[11px] text-slate-500">
+                      {workers ? (workers.length ? `Trabalham: ${workers.map((id) => names.get(id)).join(" e ")}` : "Ninguém disponível") : "Setor fechado neste dia"}
+                    </span>
+                  </span>
+                  <button className="text-slate-400 hover:text-bad-600" onClick={() => set("holidays", s.holidays.filter((x) => x.date !== h.date))} aria-label={`Remover ${h.name}`}>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </Card>
   );
 }

@@ -21,6 +21,8 @@ export function cellText(c?: Cell): string {
       return "FOLGA";
     case "ausencia":
       return ABS_LABEL[c.absenceType ?? "outro"].toUpperCase();
+    case "feriado":
+      return "FERIADO";
     case "fechado":
       return "—";
   }
@@ -73,7 +75,7 @@ export async function exportExcel(s: Schedule, employees: Employee[], settings: 
         const c = r.getCell(3 + j);
         c.alignment = { horizontal: "center" };
         const st = row[d]?.status;
-        const color = st === "folga" ? "FFE8F5EE" : st === "ausencia" ? "FFFFF4DE" : st === "fechado" ? "FFF1F3F6" : undefined;
+        const color = st === "folga" ? "FFE8F5EE" : st === "ausencia" ? "FFFFF4DE" : st === "feriado" ? "FFF3E8FF" : st === "fechado" ? "FFF1F3F6" : undefined;
         if (color) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: color } };
         if (st === "folga") c.font = { bold: true, color: { argb: "FF1E7A4C" } };
       });
@@ -155,7 +157,7 @@ export function scheduleText(s: Schedule, employees: Employee[], settings: Setti
   const lines = [`*${settings.storeName} · Escala 5x2*`, `Semana de ${brDate(days[0])} a ${brDate(days[6])}`, ""];
   for (const d of days) {
     const on = employees.filter((e) => e.active && s.assignments[e.id]?.[d]?.status === "trabalho");
-    const off = employees.filter((e) => e.active && s.assignments[e.id]?.[d]?.status === "folga");
+    const off = employees.filter((e) => e.active && ["folga", "feriado"].includes(s.assignments[e.id]?.[d]?.status ?? ""));
     lines.push(`*${WEEKDAY_SHORT[weekday(d)]} ${brShort(d)}*`);
     if (on.length) lines.push(...on.map((e) => `  • ${e.name.split(" ")[0]} ${cellText(s.assignments[e.id][d])}`));
     if (off.length) lines.push(`  Folga: ${off.map((e) => e.name.split(" ")[0]).join(", ")}`);

@@ -13,6 +13,13 @@ export interface Absence {
 }
 
 export type ShiftId = "abertura" | "intermediario" | "fechamento";
+/** Turnos especiais: horário fixo da pessoa e a semana do rodízio de fim do dia */
+export type CellShift = ShiftId | "fixo" | "rodizio";
+
+export interface Holiday {
+  date: string; // YYYY-MM-DD
+  name: string;
+}
 
 export interface Employee {
   id: string;
@@ -26,6 +33,13 @@ export interface Employee {
   /** Turno preferido; se vazio o gerador faz rodízio semanal */
   preferredShift?: ShiftId | "";
   absences: Absence[];
+  /** Horário fixo (ex.: 08:00–14:00). Quando preenchido, substitui os turnos da loja. */
+  fixedStart?: string;
+  fixedEnd?: string;
+  /** Entra no rodízio do fim do dia: 1 semana por vez cobre o horário de fechamento */
+  rotatesLate?: boolean;
+  /** Pode ser escalada em feriados (padrão: sim) */
+  worksHolidays?: boolean;
   active: boolean;
   phone?: string;
   email?: string;
@@ -57,13 +71,19 @@ export interface Settings {
   womenFortnightlySunday: boolean;
   /** Preferir as duas folgas em dias seguidos */
   preferConsecutiveOff: boolean;
+  /** Faixa coberta pelo rodízio semanal (ex.: 14:00–20:00) */
+  lateShiftStart: string;
+  lateShiftEnd: string;
+  /** Feriados: só esta quantidade de pessoas trabalha, em revezamento */
+  holidays: Holiday[];
+  holidayStaff: number;
 }
 
-export type CellStatus = "trabalho" | "folga" | "ausencia" | "fechado";
+export type CellStatus = "trabalho" | "folga" | "ausencia" | "fechado" | "feriado";
 
 export interface Cell {
   status: CellStatus;
-  shift?: ShiftId;
+  shift?: CellShift;
   start?: string;
   end?: string;
   hours?: number;

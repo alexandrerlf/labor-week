@@ -6,7 +6,10 @@ PWA para criar e gerenciar a escala do time de acordo com a **EC 141/2026** (fim
 
 - **Equipe**: cadastro com nome, função, jornada diária (6h, 8h, 8h24 ou outra), folgas preferidas, turno preferido, contatos, férias, atestados e licenças.
 - **Gerador automático 5x2**: um motor de regras determinístico distribui as 2 folgas semanais, os domingos e os turnos e respeita a cobertura mínima por dia. Ajustes manuais ficam travados e são mantidos quando a escala é gerada de novo.
-- **Verificador**: aponta cada problema legal (mais de 5 dias, menos de 2 folgas, limite semanal ou diário, 7 dias seguidos, domingos, 11h entre jornadas, trabalho durante férias) e dá uma nota de conformidade.
+- **Setor com horário fixo** (modelo pronto em Equipe → "Modelo do setor"): cada pessoa tem o próprio horário (ex.: 8h–14h). Quem "varia 1 semana no mês" entra no **rodízio do fim do dia**: uma pessoa por semana cobre a faixa sem ninguém fixo (ex.: 14h–20h), em ordem contínua entre os meses; quem está de férias passa a vez.
+- **Feriados**: só 2 pessoas trabalham (configurável), em revezamento: quem trabalhou no feriado anterior folga no próximo, depois vai quem trabalhou menos. Botão para cadastrar os feriados nacionais do ano (com a Sexta-feira Santa móvel); estaduais e municipais entram à mão.
+- **Escala mensal**: gere o mês inteiro de uma vez (semanas de segunda a domingo que cobrem o mês).
+- **Verificador**: aponta cada problema legal (mais de 5 dias, menos de 2 folgas, limite semanal ou diário, 7 dias seguidos, domingos, 11h entre jornadas, trabalho durante férias, faixa do expediente sem ninguém) e dá uma nota de conformidade.
 - **Painel ao vivo**: quem trabalha hoje e quem está em turno agora, cobertura da semana, alertas e próximas férias. Com o Supabase ligado, sincroniza em tempo real entre celular e computador.
 - **Exportar e compartilhar**: Excel (uma aba por semana), PDF, WhatsApp, e-mail, compartilhamento nativo do celular e impressão.
 - **Guia "Regras 5x2"** com o que o gestor precisa garantir e as fontes.
@@ -56,6 +59,7 @@ Importe o repositório na Vercel (framework Next.js) e configure as variáveis a
 
 - `src/lib/rules.ts`: regras legais e verificador
 - `src/lib/generator.ts`: gerador da escala 5x2
+- `src/lib/rotation.ts`: rodízio do fim do dia, revezamento de feriados, feriados nacionais e semanas do mês
 - `src/lib/export.ts`: Excel, PDF, WhatsApp e e-mail
 - `src/lib/store.tsx`: dados locais + sincronização Supabase
 - `src/app/*`: telas (Painel, Escala, Equipe, Regras, Ajustes)

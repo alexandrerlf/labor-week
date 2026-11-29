@@ -1,5 +1,6 @@
 import { addDays, mondayOf, todayLocal } from "./dates";
 import { defaultShifts, uid } from "./generator";
+import { nationalHolidays } from "./rotation";
 import { LEGAL } from "./rules";
 import type { Employee, Settings, Workspace } from "./types";
 
@@ -19,6 +20,10 @@ export function defaultSettings(stable = false): Settings {
     sundayEveryWeeks: 3,
     womenFortnightlySunday: true,
     preferConsecutiveOff: true,
+    lateShiftStart: "14:00",
+    lateShiftEnd: closeTime,
+    holidays: [],
+    holidayStaff: 2,
   };
 }
 
@@ -72,5 +77,41 @@ export function emptyWorkspace(stable = false): Workspace {
     schedules: [],
     activeScheduleId: null,
     updatedAt: stable ? "" : new Date().toISOString(),
+  };
+}
+
+/**
+ * Modelo de setor com horário fixo por pessoa: funciona de segunda a sexta, das 8h às 20h.
+ * A faixa das 14h às 20h não tem ninguém fixo; quem "varia 1 semana no mês" entra no rodízio.
+ * Em feriados trabalham 2 pessoas, em revezamento.
+ */
+export function sectorTemplate(year: number): { settings: Partial<Settings>; employees: Employee[] } {
+  const people: [string, string, string, boolean][] = [
+    ["Helena", "08:00", "14:00", false],
+    ["Emanuela", "08:00", "14:00", true],
+    ["Carla", "08:00", "14:00", true],
+    ["Monaliza", "09:00", "15:00", false],
+    ["Michelly", "09:00", "15:00", true],
+    ["Dallyne", "10:00", "16:00", false],
+    ["Isaac", "11:00", "17:00", true],
+    ["Thais", "13:00", "19:00", true],
+  ];
+  const openTime = "08:00";
+  const closeTime = "20:00";
+  return {
+    settings: {
+      openDays: [1, 2, 3, 4, 5],
+      openTime,
+      closeTime,
+      minStaff: [0, 6, 6, 6, 6, 6, 0],
+      shifts: defaultShifts(openTime, closeTime),
+      lateShiftStart: "14:00",
+      lateShiftEnd: closeTime,
+      holidayStaff: 2,
+      holidays: [...nationalHolidays(year), ...nationalHolidays(year + 1)],
+    },
+    employees: people.map(([name, fixedStart, fixedEnd, rotatesLate]) =>
+      newEmployee({ name, role: "Atendimento", gender: name === "Isaac" ? "M" : "F", dailyHours: 6, fixedStart, fixedEnd, rotatesLate }),
+    ),
   };
 }
