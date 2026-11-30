@@ -75,6 +75,8 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
   const active = employees.filter((e) => e.active);
   const dailyLimit = settings.dailyLimit;
 
+  const holidays = new Map(allHolidays(settings).map((h) => [h.date, h.name]));
+
   for (const e of active) {
     const row = s.assignments[e.id] ?? {};
     let streak = 0;
@@ -128,6 +130,17 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
       }
     });
 
+    // dias com equipes alternadas (ex.: sábado): quem trabalhou num folga no seguinte
+    days.forEach((d, i) => {
+      const conf = settings.dayHours?.[weekday(d)];
+      // em feriados vale o revezamento de feriados (só 2 pessoas), não o das equipes
+      if (!conf?.alternate || i < 7 || !settings.openDays.includes(weekday(d)) || holidays.has(d) || holidays.has(days[i - 7])) return;
+      if (isWork(row[d]) && isWork(row[days[i - 7]])) {
+        out.push({ severity: "alerta", code: "dia_alternado", employeeId: e.id, date: d,
+          message: `${e.name} trabalha dois ${WEEKDAY_PLURAL[weekday(d)]} seguidos (${brDate(days[i - 7])} e ${brDate(d)}). Quem trabalha num ${WEEKDAY_SINGULAR[weekday(d)]} folga no seguinte.` });
+      }
+    });
+
     // por semana
     for (let w = 0; w < s.weeks; w++) {
       const wd = range(addDays(s.startDate, w * 7), 7);
@@ -152,7 +165,6 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
   }
 
   // cobertura mínima (em feriados, o mínimo é a equipe de feriado)
-  const holidays = new Map(allHolidays(settings).map((h) => [h.date, h.name]));
   for (const d of days) {
     const wdIdx = weekday(d);
     if (!settings.openDays.includes(wdIdx)) continue;
@@ -187,6 +199,9 @@ export function newViolations(before: Violation[], after: Violation[]): Violatio
   const seen = new Set(before.map(violationKey));
   return after.filter((v) => !seen.has(violationKey(v)));
 }
+
+const WEEKDAY_PLURAL = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
+const WEEKDAY_SINGULAR = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
 /** Faixas [início, fim) em minutos dentro do expediente que nenhuma célula cobre */
 export function coverageGaps(cells: Cell[], openTime: string, closeTime: string): [number, number][] {

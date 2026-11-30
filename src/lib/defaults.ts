@@ -88,7 +88,8 @@ export function emptyWorkspace(stable = false): Workspace {
 /**
  * Modelo de setor com horário fixo por pessoa: segunda a sexta das 8h às 20h e sábado das 8h às 18h.
  * A faixa das 14h às 20h não tem ninguém fixo; quem "varia 1 semana no mês" entra no rodízio.
- * Cada pessoa trabalha 5 dias e folga 2 (domingo + 1 dia escolhido pelo gerador).
+ * Sábado: 4 pessoas (8–14, 9–15, 11–17 e 12–18 com Isaac ou Dallyne), em equipes alternadas.
+ * Cada pessoa trabalha 5 dias e folga 2 (domingo + sábado, ou domingo + 1 dia útil quando trabalha o sábado).
  * Em feriados trabalham 2 pessoas, em revezamento: uma das 8h às 14h e outra das 12h às 18h.
  */
 export function sectorTemplate(): { settings: Partial<Settings>; employees: Employee[] } {
@@ -102,6 +103,10 @@ export function sectorTemplate(): { settings: Partial<Settings>; employees: Empl
     ["Isaac", "11:00", "17:00", true],
     ["Thais", "13:00", "19:00", true],
   ];
+  const employees = people.map(([name, fixedStart, fixedEnd, rotatesLate]) =>
+    newEmployee({ name, role: "Atendimento", gender: name === "Isaac" ? "M" : "F", dailyHours: 6, fixedStart, fixedEnd, rotatesLate }),
+  );
+  const idOf = (name: string) => employees.find((e) => e.name === name)!.id;
   const openTime = "08:00";
   const closeTime = "20:00";
   return {
@@ -109,8 +114,19 @@ export function sectorTemplate(): { settings: Partial<Settings>; employees: Empl
       openDays: [1, 2, 3, 4, 5, 6],
       openTime,
       closeTime,
+      // sábado: 4 pessoas, uma por turno; 12–18h só Isaac ou Dallyne; quem trabalhou num sábado folga no seguinte
       dayHours: {
-        6: { start: "08:00", end: "18:00", shifts: [{ start: "08:00", end: "14:00" }, { start: "12:00", end: "18:00" }] },
+        6: {
+          start: "08:00",
+          end: "18:00",
+          alternate: true,
+          shifts: [
+            { start: "08:00", end: "14:00" },
+            { start: "09:00", end: "15:00" },
+            { start: "11:00", end: "17:00" },
+            { start: "12:00", end: "18:00", eligible: [idOf("Isaac"), idOf("Dallyne")] },
+          ],
+        },
       },
       minStaff: [0, 6, 6, 6, 6, 6, 4],
       shifts: defaultShifts(openTime, closeTime),
@@ -122,8 +138,6 @@ export function sectorTemplate(): { settings: Partial<Settings>; employees: Empl
       ],
       holidayRegion: "manaus",
     },
-    employees: people.map(([name, fixedStart, fixedEnd, rotatesLate]) =>
-      newEmployee({ name, role: "Atendimento", gender: name === "Isaac" ? "M" : "F", dailyHours: 6, fixedStart, fixedEnd, rotatesLate }),
-    ),
+    employees,
   };
 }

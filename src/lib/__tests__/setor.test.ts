@@ -49,11 +49,13 @@ describe("setor com horário fixo", () => {
     const helena = employees.find((e) => e.name === "Helena")!;
     for (const d of range("2027-05-03", 28)) {
       const c = s.assignments[helena.id][d];
-      if (c.status === "trabalho") expect(c).toMatchObject({ start: "08:00", end: "14:00", hours: 6 });
+      // nos dias úteis; no sábado ela pode fazer outro turno da equipe do sábado
+      if (c.status === "trabalho" && weekday(d) !== 6) expect(c).toMatchObject({ start: "08:00", end: "14:00", hours: 6 });
     }
   });
 
   it("uma pessoa do rodízio cobre 14h–20h a semana inteira, e quem não varia nunca entra", () => {
+    // (a pessoa do rodízio nunca é da equipe do sábado da mesma semana)
     const { settings, employees } = setor();
     const s = generateSchedule(employees, settings, { startDate: "2027-05-03", weeks: 5 });
     const seen = new Set<string>();
@@ -66,7 +68,7 @@ describe("setor com horário fixo", () => {
       expect(s.assignments[late[0].id][days[0]]).toMatchObject({ start: "14:00", end: "20:00" });
       seen.add(late[0].id);
     }
-    expect(seen.size).toBe(5); // 5 semanas, 5 pessoas diferentes
+    expect(seen.size).toBeGreaterThanOrEqual(4); // o rodízio passa por quase todos em 5 semanas
   });
 
   it("o rodízio continua de um mês para o outro", () => {
@@ -171,5 +173,47 @@ describe("setor com horário fixo", () => {
     const nacional = allHolidays({ ...settings, holidayRegion: "nacional" }).map((h) => h.date);
     expect(nacional).not.toContain("2027-10-24");
     expect(nacional).toContain("2027-12-25");
+  });
+
+  it("sábado: 4 pessoas, uma por turno, 12–18h com Isaac ou Dallyne, e quem trabalhou folga no seguinte", () => {
+    const { settings, employees } = setor();
+    const holidays = new Set(allHolidays(settings).map((h) => h.date));
+    const byName = (id: string) => employees.find((e) => e.id === id)!.name;
+    for (let m = 1; m <= 12; m++) {
+      const span = monthSpan(`2027-${String(m).padStart(2, "0")}`);
+      const s = generateSchedule(employees, settings, span);
+      const sats = range(span.startDate, span.weeks * 7).filter((d) => weekday(d) === 6);
+      sats.forEach((sat, i) => {
+        if (holidays.has(sat)) return;
+        const on = employees.filter((e) => s.assignments[e.id][sat].status === "trabalho");
+        expect(on).toHaveLength(4);
+        const shifts = on.map((e) => `${s.assignments[e.id][sat].start}-${s.assignments[e.id][sat].end}`).sort();
+        expect(shifts).toEqual(["08:00-14:00", "09:00-15:00", "11:00-17:00", "12:00-18:00"]);
+        const late = on.find((e) => s.assignments[e.id][sat].start === "12:00")!;
+        expect(["Isaac", "Dallyne"]).toContain(byName(late.id));
+        if (i > 0 && !holidays.has(sats[i - 1])) {
+          for (const e of on) expect(s.assignments[e.id][sats[i - 1]].status).not.toBe("trabalho");
+        }
+      });
+    }
+  });
+
+  it("a pessoa do rodízio 14–20h nunca é da equipe do sábado da mesma semana", () => {
+    const { settings, employees } = setor();
+    const span = monthSpan("2027-06");
+    const s = generateSchedule(employees, settings, span);
+    for (let w = 0; w < span.weeks; w++) {
+      const days = range(addDays(span.startDate, w * 7), 7);
+      const late = employees.find((e) => days.slice(0, 5).some((d) => s.assignments[e.id][d].shift === "rodizio"));
+      if (late) expect(s.assignments[late.id][days[5]].status).not.toBe("trabalho");
+    }
+  });
+
+  it("o verificador avisa quando alguém trabalha dois sábados seguidos", () => {
+    const { settings, employees } = setor();
+    const s = generateSchedule(employees, settings, { startDate: "2027-06-07", weeks: 2 });
+    const e = employees.find((x) => s.assignments[x.id]["2027-06-12"].status === "trabalho")!;
+    s.assignments[e.id]["2027-06-19"] = { status: "trabalho", shift: "dia", start: "08:00", end: "14:00", hours: 6, locked: true };
+    expect(validate(s, employees, settings).map((v) => v.code)).toContain("dia_alternado");
   });
 });

@@ -91,11 +91,16 @@ export interface Settings {
 export interface TimeWindow {
   start: string; // HH:MM
   end: string; // HH:MM
+  /** Só estas pessoas podem fazer este turno (ids). Vazio = qualquer pessoa. */
+  eligible?: string[];
 }
 
 /** Horário especial de um dia da semana. Com `shifts`, quem trabalha no dia é dividido entre esses turnos. */
 export interface DayHours extends TimeWindow {
+  /** Uma pessoa por turno neste dia (ex.: sábado 8–14, 9–15, 11–17 e 12–18) */
   shifts?: TimeWindow[];
+  /** Quem trabalhou neste dia na semana anterior folga nele nesta semana (equipes alternadas) */
+  alternate?: boolean;
 }
 
 export type CellStatus = "trabalho" | "folga" | "ausencia" | "fechado" | "feriado";

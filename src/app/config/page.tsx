@@ -257,18 +257,42 @@ function SectorRotation() {
   );
 }
 
-function WindowsEditor({ value, onChange, addLabel = "Adicionar turno" }: { value: TimeWindow[]; onChange: (v: TimeWindow[]) => void; addLabel?: string }) {
+function WindowsEditor({ value, onChange, addLabel = "Adicionar turno", people }: { value: TimeWindow[]; onChange: (v: TimeWindow[]) => void; addLabel?: string; people?: { id: string; name: string }[] }) {
   const patch = (i: number, w: Partial<TimeWindow>) => onChange(value.map((x, k) => (k === i ? { ...x, ...w } : x)));
+  const toggle = (i: number, id: string) => {
+    const cur = value[i].eligible ?? [];
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    patch(i, { eligible: next.length ? next : undefined });
+  };
   return (
     <div className="space-y-2">
       {value.map((w, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <input type="time" className="input min-w-0 flex-1" value={w.start} onChange={(e) => patch(i, { start: e.target.value })} aria-label={`Início do turno ${i + 1}`} />
-          <span className="text-xs text-slate-400">às</span>
-          <input type="time" className="input min-w-0 flex-1" value={w.end} onChange={(e) => patch(i, { end: e.target.value })} aria-label={`Fim do turno ${i + 1}`} />
-          <button type="button" className="p-2 text-slate-400 hover:text-bad-600" onClick={() => onChange(value.filter((_, k) => k !== i))} aria-label={`Remover turno ${i + 1}`}>
-            <Trash2 size={15} />
-          </button>
+        <div key={i} className={people ? "rounded-lg border border-line bg-white p-2.5" : ""}>
+          <div className="flex items-center gap-2">
+            <input type="time" className="input min-w-0 flex-1" value={w.start} onChange={(e) => patch(i, { start: e.target.value })} aria-label={`Início do turno ${i + 1}`} />
+            <span className="text-xs text-slate-400">às</span>
+            <input type="time" className="input min-w-0 flex-1" value={w.end} onChange={(e) => patch(i, { end: e.target.value })} aria-label={`Fim do turno ${i + 1}`} />
+            <button type="button" className="p-2 text-slate-400 hover:text-bad-600" onClick={() => onChange(value.filter((_, k) => k !== i))} aria-label={`Remover turno ${i + 1}`}>
+              <Trash2 size={15} />
+            </button>
+          </div>
+          {people && (
+            <div className="mt-2">
+              <div className="mb-1.5 text-xs text-neutral-600">
+                {w.eligible?.length ? "Só estas pessoas fazem este turno:" : "Qualquer pessoa. Toque para restringir:"}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {people.map((pp) => {
+                  const on = !!w.eligible?.includes(pp.id);
+                  return (
+                    <button key={pp.id} type="button" aria-pressed={on} onClick={() => toggle(i, pp.id)} className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-neutral-600 hover:border-brand-500"}`}>
+                      {pp.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       ))}
       <Button type="button" size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => onChange([...value, { start: "08:00", end: "14:00" }])}>{addLabel}</Button>
@@ -281,6 +305,7 @@ function DayHoursEditor() {
   const { ws, update } = useStore();
   const s = ws.settings;
   const days = ([1, 2, 3, 4, 5, 6, 0] as Weekday[]).filter((d) => s.openDays.includes(d));
+  const people = ws.employees.filter((e) => e.active).map((e) => ({ id: e.id, name: e.name.split(" ")[0] }));
   const setDay = (d: Weekday, v: DayHours | null) =>
     update((w) => {
       const next = { ...w.settings.dayHours };
@@ -313,7 +338,14 @@ function DayHoursEditor() {
               {v && (
                 <div className="mt-2 md:pl-[88px]">
                   {v.shifts?.length ? (
-                    <WindowsEditor value={v.shifts} onChange={(shifts) => setDay(d, { ...v, shifts: shifts.length ? shifts : undefined })} />
+                    <div className="space-y-3">
+                      <div className="text-xs text-neutral-600">Uma pessoa por turno: {v.shifts.length} pessoa{v.shifts.length === 1 ? "" : "s"} trabalham neste dia.</div>
+                      <WindowsEditor value={v.shifts} people={people} onChange={(shifts) => setDay(d, { ...v, shifts: shifts.length ? shifts : undefined })} />
+                      <label className="flex items-start gap-2 text-sm text-ink-900">
+                        <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={!!v.alternate} onChange={(e) => setDay(d, { ...v, alternate: e.target.checked || undefined })} />
+                        <span>Equipes alternadas: quem trabalhou neste dia na semana anterior folga nele</span>
+                      </label>
+                    </div>
                   ) : (
                     <Button type="button" size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => {
                       const mid = fromMinutes(Math.round((toMinutes(v.start) + toMinutes(v.end)) / 2 / 30) * 30);

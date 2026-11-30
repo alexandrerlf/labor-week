@@ -38,7 +38,39 @@ const Ctx = createContext<StoreValue | null>(null);
 
 function normalize(parsed: Workspace): Workspace {
   const base = emptyWorkspace();
-  return { ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } };
+  return migrateSaturday({ ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } });
+}
+
+/**
+ * Sábado do setor (regra de nov/2026): a versão anterior do modelo tinha 2 turnos (8–14 e 12–18).
+ * Passa para 4 pessoas (8–14, 9–15, 11–17 e 12–18 com Isaac ou Dallyne) em equipes alternadas,
+ * mantendo equipe e escalas. Só mexe se a configuração ainda for exatamente a antiga.
+ */
+function migrateSaturday(w: Workspace): Workspace {
+  const sat = w.settings.dayHours?.[6];
+  const old = sat?.shifts?.map((t) => `${t.start}-${t.end}`).join(",") === "08:00-14:00,12:00-18:00";
+  if (!sat || !old || sat.alternate) return w;
+  const ids = w.employees.filter((e) => /^(isaac|dallyne)\b/i.test(e.name.trim())).map((e) => e.id);
+  return {
+    ...w,
+    settings: {
+      ...w.settings,
+      minStaff: w.settings.minStaff.map((n, i) => (i === 6 ? 4 : n)),
+      dayHours: {
+        ...w.settings.dayHours,
+        6: {
+          ...sat,
+          alternate: true,
+          shifts: [
+            { start: "08:00", end: "14:00" },
+            { start: "09:00", end: "15:00" },
+            { start: "11:00", end: "17:00" },
+            { start: "12:00", end: "18:00", ...(ids.length ? { eligible: ids } : {}) },
+          ],
+        },
+      },
+    },
+  };
 }
 
 function loadLocal(): Workspace {
