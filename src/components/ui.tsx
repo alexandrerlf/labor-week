@@ -31,7 +31,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:pointer-events-none disabled:opacity-45 ${sz} ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:pointer-events-none disabled:opacity-45 ${sz} ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {icon}
@@ -57,11 +57,10 @@ export function CardHeader({ title, hint, action }: { title: ReactNode; hint?: R
   );
 }
 
-export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: string; title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-col gap-4 md:mb-8 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
-        {eyebrow && <div className="mb-1 text-[13px] font-medium text-brand-600">{eyebrow}</div>}
         <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-ink-900 md:text-[30px]">{title}</h1>
         {subtitle && <div className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-neutral-600">{subtitle}</div>}
       </div>
@@ -83,23 +82,6 @@ export function Badge({ tone = "neutral", children, className = "" }: { tone?: k
   return <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${TONES[tone]} ${className}`}>{children}</span>;
 }
 
-export function Stat({ label, value, hint, icon, tone = "neutral" }: { label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: "neutral" | "ok" | "warn" | "bad" }) {
-  const accent = { neutral: "text-neutral-600", ok: "text-ok-600", warn: "text-warn-600", bad: "text-bad-600" }[tone];
-  const dot = { neutral: "bg-slate-300", ok: "bg-ok-500", warn: "bg-warn-500", bad: "bg-bad-600" }[tone];
-  return (
-    <Card className="p-4 md:p-5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-neutral-600">
-          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden />
-          <span className="truncate">{label}</span>
-        </div>
-        {icon && <div className={`hidden shrink-0 md:block ${accent}`}>{icon}</div>}
-      </div>
-      <div className="num mt-2 text-[28px] font-semibold leading-none tracking-tight text-ink-900 md:text-[32px]">{value}</div>
-      {hint && <div className="mt-2 text-xs text-neutral-600">{hint}</div>}
-    </Card>
-  );
-}
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -120,9 +102,9 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-950/45 md:items-center md:p-6" onClick={onClose}>
+    <div className="ec-fade-in fixed inset-0 z-50 flex items-end justify-center bg-ink-950/45 md:items-center md:p-6" onClick={onClose}>
       <div
-        className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-white shadow-[0_24px_48px_-12px_rgba(7,21,46,0.25)] md:rounded-2xl ${wide ? "md:max-w-3xl" : "md:max-w-lg"}`}
+        className={`ec-modal-in flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-white shadow-[0_24px_48px_-12px_rgba(7,21,46,0.25)] md:rounded-2xl ${wide ? "md:max-w-3xl" : "md:max-w-lg"}`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

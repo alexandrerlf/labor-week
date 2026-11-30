@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, CalendarCheck2, Check, CalendarOff, Coffee, ShieldCheck, Users, Wand2 } from "lucide-react";
-import { Avatar, Badge, Button, Card, CardHeader, PageHeader, Stat } from "@/components/ui";
+import { AlertTriangle, ArrowRight, Check, Coffee, Users, Wand2 } from "lucide-react";
+import { Avatar, Badge, Button, Card, CardHeader, PageHeader } from "@/components/ui";
 import { addDays, brDate, brShort, hoursLabel, mondayOf, todayLocal, toMinutes, WEEKDAY_LONG, WEEKDAY_SHORT, weekday } from "@/lib/dates";
 import { scheduleDays } from "@/lib/rules";
 import { useStore } from "@/lib/store";
@@ -22,7 +22,7 @@ function useNow() {
 
 export default function Painel() {
   const { ws, ready } = useStore();
-  const { schedule, violations, score } = useActiveSchedule();
+  const { schedule, violations } = useActiveSchedule();
   const now = useNow();
   const today = todayLocal();
   const employees = ws.employees.filter((e) => e.active);
@@ -57,20 +57,22 @@ export default function Painel() {
   if (employees.length === 0)
     return (
       <>
-        <PageHeader eyebrow={ws.settings.storeName} title="Boas-vindas ao Escala Certa" subtitle="Monte a escala 5x2 do seu time em minutos, já de acordo com a nova regra que acaba com a 6x1." />
-        <div className="grid gap-4 md:grid-cols-3">
+        <PageHeader title="Boas-vindas ao Escala Certa" subtitle="Cadastre o time, gere o mês e ajuste o que precisar. O app cuida das 2 folgas, do rodízio e dos feriados." />
+        <ol className="max-w-2xl divide-y divide-line rounded-2xl border border-line bg-white">
           {[
-            { n: "1", t: "Cadastre o time", d: "Nome, função, 6h ou 8h por dia, folgas preferidas e férias." },
-            { n: "2", t: "Gere a escala", d: "Um toque distribui as 2 folgas semanais, domingos e turnos." },
-            { n: "3", t: "Compartilhe", d: "Excel, PDF, WhatsApp ou e-mail para o time e o RH." },
-          ].map((s) => (
-            <Card key={s.n} className="p-5">
-              <div className="num grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-sm font-semibold text-brand-700">{s.n}</div>
-              <div className="mt-4 font-semibold text-ink-900">{s.t}</div>
-              <div className="mt-1 text-sm leading-relaxed text-neutral-600">{s.d}</div>
-            </Card>
+            { t: "Cadastre o time", d: "Use o modelo do setor ou adicione cada pessoa com o horário e as férias." },
+            { t: "Gere a escala do mês", d: "O app distribui as folgas, o rodízio do fim do dia, o sábado e os feriados." },
+            { t: "Compartilhe", d: "Excel no formato da planilha do setor, PDF ou WhatsApp." },
+          ].map((s, i) => (
+            <li key={s.t} className="flex gap-4 px-5 py-4">
+              <span className="num mt-0.5 text-sm font-bold text-brand-600">{i + 1}</span>
+              <span>
+                <span className="block font-semibold text-ink-900">{s.t}</span>
+                <span className="mt-0.5 block text-sm leading-relaxed text-neutral-600">{s.d}</span>
+              </span>
+            </li>
           ))}
-        </div>
+        </ol>
         <div className="mt-6 flex flex-wrap gap-2">
           <Link href="/equipe"><Button icon={<Users size={16} />}>Cadastrar equipe</Button></Link>
         </div>
@@ -80,7 +82,6 @@ export default function Painel() {
   return (
     <>
       <PageHeader
-        eyebrow={ws.settings.storeName}
         title={inSchedule ? `Hoje, ${WEEKDAY_LONG[weekday(today)].toLowerCase()} ${brDate(today)}` : "Painel da equipe"}
         subtitle={
           inSchedule ? (
@@ -93,12 +94,22 @@ export default function Painel() {
         actions={<Link href="/escala"><Button icon={<Wand2 size={16} />}>{schedule ? "Abrir escala" : "Gerar escala"}</Button></Link>}
       />
 
-      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-        <Stat label="Equipe ativa" value={employees.length} hint={`${employees.filter((e) => e.dailyHours <= 6).length} em jornada de 6h`} icon={<Users size={17} />} />
-        <Stat label={inSchedule ? "Trabalhando hoje" : `Escalados em ${brShort(focusDay)}`} value={dayInfo.working.length} hint={`mínimo ${ws.settings.minStaff[weekday(focusDay)] ?? 0} · ${dayInfo.off.length} de folga`} icon={<CalendarCheck2 size={17} />} tone={dayInfo.working.length < (ws.settings.minStaff[weekday(focusDay)] ?? 0) ? "warn" : "ok"} />
-        <Stat label="Ausentes" value={dayInfo.away.length} hint="férias, atestado ou licença" icon={<CalendarOff size={17} />} tone={dayInfo.away.length ? "warn" : "neutral"} />
-        <Stat label="Conformidade 5x2" value={schedule ? `${score}%` : "—"} hint={schedule ? (errors.length ? `${errors.length} problema(s) para corrigir` : "sem problemas legais") : "sem escala"} icon={<ShieldCheck size={17} />} tone={!schedule ? "neutral" : score >= 90 ? "ok" : score >= 70 ? "warn" : "bad"} />
-      </div>
+      <Card className="grid grid-cols-2 divide-line md:grid-cols-4 md:divide-x [&>*]:border-line max-md:[&>*:nth-child(-n+2)]:border-b">
+        {[
+          { label: inSchedule ? "Trabalhando hoje" : `Escalados em ${brShort(focusDay)}`, value: dayInfo.working.length, hint: `mínimo ${ws.settings.minStaff[weekday(focusDay)] ?? 0}`, tone: dayInfo.working.length < (ws.settings.minStaff[weekday(focusDay)] ?? 0) ? "text-bad-600" : "text-ink-900" },
+          { label: "De folga", value: dayInfo.off.length, hint: "neste dia", tone: "text-ink-900" },
+          { label: "Ausentes", value: dayInfo.away.length, hint: "férias, atestado ou licença", tone: dayInfo.away.length ? "text-warn-600" : "text-ink-900" },
+          { label: "Problemas na escala", value: schedule ? errors.length : "—", hint: schedule ? (errors.length ? "corrija antes de publicar" : "dentro da regra") : "sem escala", tone: !schedule ? "text-ink-900" : errors.length ? "text-bad-600" : "text-ok-600" },
+        ].map((m) => (
+          <div key={m.label} className="px-4 py-3.5 md:px-5 md:py-4">
+            <div className="text-[13px] font-medium text-neutral-600">{m.label}</div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className={`num text-[26px] font-bold leading-none tracking-tight ${m.tone}`}>{m.value}</span>
+              <span className="truncate text-xs text-neutral-600">{m.hint}</span>
+            </div>
+          </div>
+        ))}
+      </Card>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         <Card className="p-5">
@@ -107,6 +118,21 @@ export default function Painel() {
             hint="Ordenado pelo horário de entrada"
             action={<Link href="/escala" className="flex items-center gap-1 rounded-md text-[13px] font-semibold text-brand-600 hover:text-brand-700">Ver semana <ArrowRight size={14} /></Link>}
           />
+          {(() => {
+            const open = toMinutes(ws.settings.openTime), close = toMinutes(ws.settings.closeTime);
+            const ticks: number[] = [];
+            for (let t = Math.ceil(open / 120) * 120; t <= close; t += 120) ticks.push(t);
+            return (
+              <div className="mb-1 flex items-center gap-3">
+                <div className="w-[44px] shrink-0" /><div className="w-28 shrink-0 md:w-36" />
+                <div className="relative h-4 flex-1">
+                  {ticks.map((t) => (
+                    <span key={t} className="num absolute -translate-x-1/2 text-[10px] text-slate-400" style={{ left: `${((t - open) / (close - open)) * 100}%` }}>{String(t / 60).padStart(2, "0")}h</span>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           {dayInfo.working.length === 0 ? (
             <p className="text-sm text-slate-500">Ninguém escalado neste dia.</p>
           ) : (
@@ -124,9 +150,10 @@ export default function Painel() {
                       <div className="truncate text-xs text-neutral-600">{e.role}</div>
                     </div>
                     <div className="relative h-8 flex-1 rounded-lg bg-surface-muted ring-1 ring-inset ring-line">
-                      <div className={`absolute inset-y-1 flex items-center rounded-md px-2 text-[11px] font-medium ${live ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700"}`} style={{ left: `${Math.max(0, left)}%`, width: `${Math.min(100, width)}%` }}>
+                      <div className={`absolute inset-y-1 flex items-center rounded-md px-2 text-[11px] font-medium ${live ? "bg-brand-600 text-white" : c!.shift === "rodizio" ? "bg-ink-900 text-white" : c!.shift === "cobertura" ? "bg-brand-100 text-ink-900 ring-1 ring-inset ring-brand-300" : "bg-brand-50 text-brand-700"}`} style={{ left: `${Math.max(0, left)}%`, width: `${Math.min(100, width)}%` }}>
                         <span className="num truncate">{c!.start}–{c!.end}</span>
                       </div>
+                      {inSchedule && nowMin >= open && nowMin <= close && <span className="pointer-events-none absolute inset-y-0 w-px bg-bad-500" style={{ left: `${((nowMin - open) / (close - open)) * 100}%` }} aria-hidden />}
                     </div>
                     {live && <Badge tone="ok">agora</Badge>}
                   </div>

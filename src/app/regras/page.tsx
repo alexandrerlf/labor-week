@@ -37,7 +37,6 @@ export default function RegrasPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Guia para gestores"
         title="O que muda com a escala 5x2"
         subtitle="Resumo da Emenda Constitucional 141/2026 (fim da 6x1), promulgada em 16/10/2026, e do decreto de novembro que a regulamenta. As regras abaixo são as que o gerador e o verificador do app aplicam."
       />
@@ -58,19 +57,14 @@ export default function RegrasPage() {
           </li>
         ))}
       </ol>
-      <div className="grid gap-4 md:grid-cols-2">
-        {RULES.map(({ icon: Icon, t, d }) => (
-          <Card key={t} className="p-5">
-            <div className="flex items-start gap-3">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600"><Icon size={18} /></div>
-              <div>
-                <div className="font-semibold text-ink-900">{t}</div>
-                <p className="mt-1 text-sm leading-relaxed text-neutral-600">{d}</p>
-              </div>
-            </div>
-          </Card>
+      <dl className="grid overflow-hidden rounded-2xl border border-line bg-white md:grid-cols-2">
+        {RULES.map(({ icon: Icon, t, d }, i) => (
+          <div key={t} className={`px-5 py-5 md:px-6 ${i > 0 ? "border-t border-line" : ""} ${i === 1 ? "md:border-t-0" : ""} ${i % 2 === 1 ? "md:border-l" : ""}`}>
+            <dt className="flex items-center gap-2 font-semibold text-ink-900"><Icon size={17} className="shrink-0 text-brand-600" aria-hidden />{t}</dt>
+            <dd className="mt-1.5 text-sm leading-relaxed text-neutral-600">{d}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
       <Card className="mt-6 p-6">
         <div className="flex items-center gap-2 font-semibold text-ink-900"><Scale size={18} className="text-brand-600" /> Checklist do gestor</div>
         <ul className="mt-4 grid gap-x-6 gap-y-2.5 md:grid-cols-2">
