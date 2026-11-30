@@ -156,12 +156,11 @@ export function Onboarding() {
           <button onClick={close} className="rounded-md px-1.5 py-1 text-[13px] font-semibold text-neutral-600 hover:text-ink-900">Pular</button>
         </div>
         <div className="px-6 pb-2 pt-5 text-center">
-          {i === 0 ? (
-            <BrandMark size={64} variant="icon" className="mx-auto mb-4" />
-          ) : (
-            <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600">{step.icon}</div>
-          )}
-          <h2 className="text-xl font-bold tracking-[-0.02em] text-ink-900">{step.title}</h2>
+          {i === 0 && <BrandMark size={64} variant="icon" className="mx-auto mb-4" />}
+          <h2 className="flex items-center justify-center gap-2 text-xl font-bold tracking-[-0.02em] text-ink-900">
+            {i > 0 && <span className="text-brand-600 [&_svg]:h-5 [&_svg]:w-5" aria-hidden>{step.icon}</span>}
+            {step.title}
+          </h2>
           <p className="mx-auto mt-2 max-w-sm text-[15px] leading-relaxed text-neutral-600 [&_b]:font-semibold [&_b]:text-ink-900">{step.text}</p>
           {step.link && (
             <Link href={step.link.href} onClick={close} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700">

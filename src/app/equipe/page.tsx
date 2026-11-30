@@ -84,7 +84,6 @@ export default function EquipePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Cadastro"
         title="Equipe"
         subtitle="Cadastre cada pessoa com a jornada diária, folgas preferidas e ausências. O gerador usa esses dados para montar a escala 5x2."
         actions={

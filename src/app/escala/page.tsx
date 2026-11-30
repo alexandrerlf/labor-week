@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import {
-  AlertTriangle, CalendarRange, Check, Loader2, CheckCircle2, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Lock, Mail, MessageCircle, Printer, Share2, Sparkles, Unlock, Wand2,
+  AlertTriangle, CalendarRange, Check, Loader2, Users, CheckCircle2, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Lock, Mail, MessageCircle, Printer, Share2, Sparkles, Unlock, Wand2,
 } from "lucide-react";
 import { ActionToast, type ToastData } from "@/components/Toast";
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, Modal, PageHeader, Segmented } from "@/components/ui";
@@ -23,7 +23,7 @@ const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "jul
 
 export default function EscalaPage() {
   const { ws, update } = useStore();
-  const { schedule, violations, score } = useActiveSchedule();
+  const { schedule, violations } = useActiveSchedule();
   const defaultStart = useMemo(() => {
     const t = todayLocal();
     return mondayOf(t < LEGAL.phase1Start ? LEGAL.phase1Start : t);
@@ -39,6 +39,7 @@ export default function EscalaPage() {
   const [editCell, setEditCell] = useState<{ e: Employee; d: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [ai, setAi] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [warning, setWarning] = useState<{ items: Violation[]; undo: () => void } | null>(null);
 
   const employees = ws.employees.filter((e) => e.active);
@@ -145,7 +146,7 @@ export default function EscalaPage() {
   if (employees.length === 0)
     return (
       <>
-        <PageHeader eyebrow="Planejamento" title="Escala" />
+        <PageHeader title="Escala" />
         <EmptyState icon={<CalendarRange size={24} />} title="Cadastre o time primeiro" text="A escala é gerada a partir das pessoas cadastradas, das jornadas e das férias." action={<Link href="/equipe"><Button>Ir para Equipe</Button></Link>} />
       </>
     );
@@ -168,23 +169,16 @@ export default function EscalaPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Planejamento"
         title="Escala 5x2"
-        subtitle="Gere o mês e ajuste à mão: toque numa célula para trocar horário ou folga. Seus ajustes ficam travados ao gerar de novo."
-      />
-
-      <Card className="mb-5 p-4 no-print">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end">
-          <div>
-            <span className="mb-1.5 block text-[13px] font-medium text-ink-900">Gerar por</span>
+        subtitle="Toque numa célula para trocar horário ou folga. Ajustes manuais ficam travados ao gerar de novo."
+        actions={
+          <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:flex-nowrap">
             <Segmented value={mode} onChange={setMode} options={[{ value: "mes", label: "Mês" }, { value: "semanas", label: "Semanas" }]} />
-          </div>
-          {mode === "mes" ? (
-            <label className="block">
-              <span className="mb-1.5 block text-[13px] font-medium text-ink-900">Mês</span>
+            {mode === "mes" ? (
               <input
                 type="month"
-                className="input md:w-44"
+                aria-label="Mês da escala"
+                className="input !h-10 min-w-0 flex-1 !py-0 md:!w-40 md:flex-none"
                 value={month}
                 onChange={(e) => {
                   if (!e.target.value) return;
@@ -193,37 +187,21 @@ export default function EscalaPage() {
                   if (saved) openSchedule(saved.id);
                 }}
               />
-            </label>
-          ) : (
-            <>
-              <label className="block">
-                <span className="mb-1.5 block text-[13px] font-medium text-ink-900">Início (segunda-feira)</span>
-                <input type="date" className="input md:w-44" value={start} onChange={(e) => setStart(e.target.value ? mondayOf(e.target.value) : start)} />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[13px] font-medium text-ink-900">Período</span>
-                <select className="input md:w-36" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
+            ) : (
+              <>
+                <input type="date" aria-label="Início (segunda-feira)" className="input !h-10 !w-auto !py-0 md:!w-40" value={start} onChange={(e) => setStart(e.target.value ? mondayOf(e.target.value) : start)} />
+                <select aria-label="Período" className="input !h-10 !w-auto !py-0" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
                   {[1, 2, 3, 4, 5, 6, 8].map((n) => <option key={n} value={n}>{n} semana{n > 1 ? "s" : ""}</option>)}
                 </select>
-              </label>
-            </>
-          )}
-          <Button icon={generating ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />} onClick={generate} disabled={generating} aria-busy={generating} className="md:ml-1 md:min-w-[190px]">
-            {generating ? "Gerando…" : schedule ? "Gerar novamente" : "Gerar escala automática"}
-          </Button>
-          {ws.schedules.length > 1 && (
-            <label className="block md:ml-auto">
-              <span className="mb-1.5 block text-[13px] font-medium text-ink-900">Escalas salvas</span>
-              <select className="input md:w-60" value={schedule?.id ?? ""} onChange={(e) => openSchedule(e.target.value)}>
-                {[...ws.schedules].sort((a, b) => b.startDate.localeCompare(a.startDate)).map((x) => (
-                  <option key={x.id} value={x.id}>{x.name}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          {(mode === "mes" ? `${month}-07` : addDays(start, 6)) < LEGAL.phase1Start && <span className="text-xs text-warn-600">A EC 141 vale a partir de {brDate(LEGAL.phase1Start)}. Antes disso, a regra antiga (44h, 6x1) ainda é permitida.</span>}
-        </div>
-      </Card>
+              </>
+            )}
+            <Button icon={generating ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />} onClick={generate} disabled={generating} aria-busy={generating} className="w-full md:w-auto md:min-w-[176px]">
+              {generating ? "Gerando…" : schedule ? "Gerar novamente" : "Gerar escala"}
+            </Button>
+          </div>
+        }
+      />
+      {(mode === "mes" ? `${month}-07` : addDays(start, 6)) < LEGAL.phase1Start && <p className="-mt-3 mb-5 text-xs text-warn-600">A EC 141 vale a partir de {brDate(LEGAL.phase1Start)}. Antes disso, a regra antiga (44h, 6x1) ainda é permitida.</p>}
 
       {!schedule ? (
         <EmptyState icon={<Wand2 size={24} />} title="Nenhuma escala ainda" text={`Escolha a semana de início e toque em "Gerar escala automática". O app distribui as folgas respeitando a 5x2, os domingos, as férias e a cobertura mínima.`} action={<Button icon={generating ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />} onClick={generate} disabled={generating} aria-busy={generating}>{generating ? "Gerando…" : "Gerar escala automática"}</Button>} />
@@ -239,21 +217,36 @@ export default function EscalaPage() {
                 </div>
                 <button className="grid h-8 w-8 place-items-center rounded-lg text-neutral-600 transition-colors hover:bg-slate-100 hover:text-ink-900 disabled:opacity-35" disabled={week >= schedule.weeks - 1} onClick={() => setWeek(week + 1)} aria-label="Próxima semana"><ChevronRight size={17} /></button>
               </div>
-              <div className="-mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 pb-1 no-print md:mx-0 md:w-auto md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+              <button
+                type="button"
+                onClick={() => document.getElementById("conformidade")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                className={`order-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-[13px] font-semibold transition-colors md:order-none md:w-auto md:justify-start ${errors.length ? "bg-bad-50 text-bad-600 hover:bg-[#FDE2E2]" : alerts.length ? "bg-warn-50 text-warn-600 hover:bg-[#FDEFD0]" : "bg-ok-50 text-ok-600 hover:bg-[#DCF7E6]"}`}
+              >
+                {errors.length || alerts.length ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}
+                {errors.length ? `${errors.length} ${errors.length === 1 ? "problema" : "problemas"} na escala` : alerts.length ? `${alerts.length} ${alerts.length === 1 ? "alerta" : "alertas"} para conferir` : "Dentro da regra"}
+                {ws.schedules.length > 1 && <span className="font-normal text-neutral-600">· {schedule.name.replace("Escala de ", "")}</span>}
+              </button>
+              <div className="relative flex gap-2 no-print">
                 <Button size="sm" variant="secondary" icon={<FileSpreadsheet size={14} />} disabled={!!busy} onClick={() => run("xls", async () => { const r = await exportExcel(schedule, ws.employees, ws.settings); download(r.blob, r.filename); })}>Excel</Button>
-                <Button size="sm" variant="secondary" icon={<FileText size={14} />} disabled={!!busy} onClick={() => run("pdf", async () => { const r = await exportPdf(schedule, ws.employees, ws.settings); download(r.blob, r.filename); })}>PDF</Button>
-                <a href={whatsappUrl(scheduleText(schedule, ws.employees, ws.settings, week))} target="_blank" rel="noreferrer">
-                  <Button size="sm" variant="secondary" icon={<MessageCircle size={14} />}>WhatsApp</Button>
-                </a>
-                <a href={mailtoUrl(employees.map((e) => e.email).filter(Boolean) as string[], `Escala ${ws.settings.storeName} · ${brDate(days[0])} a ${brDate(days[6])}`, scheduleText(schedule, ws.employees, ws.settings, week))}>
-                  <Button size="sm" variant="secondary" icon={<Mail size={14} />}>E-mail</Button>
-                </a>
-                <Button size="sm" variant="secondary" icon={<Share2 size={14} />} disabled={!!busy} onClick={() => run("share", async () => {
-                  const r = await exportPdf(schedule, ws.employees, ws.settings);
-                  const ok = await shareFile(r.blob, r.filename, `Escala ${ws.settings.storeName}`);
-                  if (!ok) download(r.blob, r.filename);
-                })}>Compartilhar PDF</Button>
-                <Button size="sm" variant="ghost" icon={<Printer size={14} />} onClick={() => window.print()}>Imprimir</Button>
+                <Button size="sm" variant="secondary" icon={<Share2 size={14} />} aria-haspopup="menu" aria-expanded={shareOpen} onClick={() => setShareOpen((v) => !v)}>Compartilhar</Button>
+                {shareOpen && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setShareOpen(false)} aria-hidden />
+                    <div role="menu" className="ec-pop-in absolute right-0 top-10 z-40 w-56 origin-top-right rounded-xl border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(7,21,46,0.3)]">
+                      {[
+                        { icon: <FileText size={15} />, label: "Baixar PDF", onClick: () => run("pdf", async () => { const r = await exportPdf(schedule, ws.employees, ws.settings); download(r.blob, r.filename); }) },
+                        { icon: <MessageCircle size={15} />, label: "Enviar no WhatsApp", onClick: () => window.open(whatsappUrl(scheduleText(schedule, ws.employees, ws.settings, week)), "_blank") },
+                        { icon: <Mail size={15} />, label: "Enviar por e-mail", onClick: () => { location.href = mailtoUrl(employees.map((e) => e.email).filter(Boolean) as string[], `Escala ${ws.settings.storeName} · ${brDate(days[0])} a ${brDate(days[6])}`, scheduleText(schedule, ws.employees, ws.settings, week)); } },
+                        { icon: <Share2 size={15} />, label: "Compartilhar PDF", onClick: () => run("share", async () => { const r = await exportPdf(schedule, ws.employees, ws.settings); const ok = await shareFile(r.blob, r.filename, `Escala ${ws.settings.storeName}`); if (!ok) download(r.blob, r.filename); }) },
+                        { icon: <Printer size={15} />, label: "Imprimir", onClick: () => window.print() },
+                      ].map((it) => (
+                        <button key={it.label} role="menuitem" type="button" onClick={() => { setShareOpen(false); it.onClick(); }} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-ink-900 transition-colors hover:bg-surface-muted">
+                          <span className="text-neutral-600">{it.icon}</span>{it.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -276,7 +269,9 @@ export default function EscalaPage() {
                           <div className={`text-xs font-semibold ${d === todayLocal() ? "text-brand-700" : "text-ink-900"}`}>{WEEKDAY_SHORT[wd]} <span className="num font-medium text-neutral-600">{brShort(d)}</span></div>
                           {holiday && <div className="mx-auto mt-0.5 max-w-[96px] truncate text-[10px] font-semibold text-ink-700">{holiday.name}</div>}
                           {open ? (
-                            <div className={`num mx-auto mt-1 inline-flex rounded px-1.5 text-[11px] font-semibold ${count < min ? "bg-bad-50 text-bad-600" : "text-ok-600"}`} title={`${count} escalados, mínimo ${min}`}>{count}/{min}</div>
+                            <div className={`mx-auto mt-1 inline-flex items-center gap-1 rounded px-1.5 text-[11px] font-medium ${count < min ? "bg-bad-50 font-semibold text-bad-600" : "text-neutral-600"}`} title={`${count} pessoas escaladas, mínimo ${min}`}>
+                              <Users size={11} aria-hidden /><span className="num">{count}</span>{count < min && <span>· mín {min}</span>}
+                            </div>
                           ) : <div className="mt-1 text-[11px] text-slate-400">fechado</div>}
                         </th>
                       );
@@ -303,7 +298,7 @@ export default function EscalaPage() {
                         </td>
                         {days.map((d) => (
                           <td key={d} className={`px-1 py-1.5 ${d === todayLocal() ? "bg-brand-50/50" : ""}`}>
-                            <CellChip cell={row[d]} flash={flash.has(`${e.id}|${d}`)} onClick={() => row[d]?.status !== "fechado" && setEditCell({ e, d })} error={weekViol.some((v) => v.employeeId === e.id && v.date === d)} />
+                            <CellChip cell={row[d]} normal={e.fixedStart && e.fixedEnd ? `${e.fixedStart}-${e.fixedEnd}` : undefined} flash={flash.has(`${e.id}|${d}`)} onClick={() => row[d]?.status !== "fechado" && setEditCell({ e, d })} error={weekViol.some((v) => v.employeeId === e.id && v.date === d)} />
                           </td>
                         ))}
                         <td className={`num px-4 text-right text-[13px] font-semibold ${total > ws.settings.weeklyLimit ? "text-bad-600" : "text-ink-900"}`}>{hoursLabel(total)}</td>
@@ -319,19 +314,13 @@ export default function EscalaPage() {
 
           <div className="space-y-4">
             <Card className="p-5">
+              <span id="conformidade" className="block scroll-mt-6" />
               <CardHeader
-                title="Conformidade 5x2"
-                hint={errors.length === 0 ? "Confira os alertas antes de publicar." : "Corrija os itens abaixo antes de publicar."}
-                action={errors.length === 0 ? <Badge tone="ok"><CheckCircle2 size={12} /> Dentro da regra</Badge> : <Badge tone="bad">{errors.length} problema(s)</Badge>}
+                title="Regras da escala"
+                hint={errors.length ? "Corrija os itens abaixo antes de publicar." : alerts.length ? "Confira os alertas antes de publicar." : "2 folgas por semana, limites de horas, domingos e 11h entre jornadas."}
+                action={errors.length ? <Badge tone="bad">{errors.length} {errors.length === 1 ? "problema" : "problemas"}</Badge> : alerts.length ? <Badge tone="warn">{alerts.length} {alerts.length === 1 ? "alerta" : "alertas"}</Badge> : <Badge tone="ok"><CheckCircle2 size={12} /> Dentro da regra</Badge>}
               />
-              <div className="flex items-baseline gap-1.5">
-                <div className={`num text-[40px] font-semibold leading-none tracking-tight ${score >= 90 ? "text-ok-600" : score >= 70 ? "text-warn-600" : "text-bad-600"}`}>{score}</div>
-                <div className="num text-sm text-neutral-600">/100</div>
-              </div>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                <div className={`h-full rounded-full ${score >= 90 ? "bg-ok-500" : score >= 70 ? "bg-warn-500" : "bg-bad-600"}`} style={{ width: `${score}%` }} />
-              </div>
-              <div className="mt-4 max-h-[420px] space-y-2 overflow-y-auto pr-1">
+              <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
                 {violations.length === 0 && (
                   <div className="flex items-center gap-3 rounded-xl bg-ok-50 px-3.5 py-3">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ok-500 text-white"><Check size={17} strokeWidth={3} /></span>
@@ -399,42 +388,54 @@ export default function EscalaPage() {
   );
 }
 
-/** Gramática visual da escala: preenchido = trabalho, navy = fecha o setor, tracejado = folga */
-const CHIP_TONE: Record<string, string> = {
-  dia: "bg-brand-50 text-ink-900 hover:bg-brand-100",
-  fixo: "bg-brand-50 text-ink-900 hover:bg-brand-100",
-  abertura: "bg-brand-50 text-ink-900 hover:bg-brand-100",
-  intermediario: "bg-brand-50 text-ink-900 hover:bg-brand-100",
-  fechamento: "bg-ink-900 text-white hover:bg-ink-800",
-  rodizio: "bg-ink-900 text-white hover:bg-ink-800",
-  cobertura: "bg-brand-100 text-ink-900 ring-1 ring-inset ring-brand-300 hover:bg-brand-50",
-  feriado: "bg-brand-600 text-white hover:bg-brand-700",
+/** "08:00" → "08"; "08:30" → "08:30" (horas cheias sem os minutos, para leitura rápida) */
+const hh = (t?: string) => (t ? (t.endsWith(":00") ? t.slice(0, 2) : t) : "");
+
+/**
+ * Gramática visual da escala: o horário normal da pessoa fica discreto (é o esperado);
+ * só as exceções ganham cor e um rótulo: quem fecha o setor, quem cobre o rodízio, o turno do sábado, o feriado.
+ */
+const EXCEPTION: Record<string, { tone: string; label: string }> = {
+  rodizio: { tone: "bg-ink-900 text-white hover:bg-ink-800", label: "fecha" },
+  fechamento: { tone: "bg-ink-900 text-white hover:bg-ink-800", label: "fecha" },
+  cobertura: { tone: "bg-brand-100 text-ink-900 ring-1 ring-inset ring-brand-300 hover:bg-brand-50", label: "cobre" },
+  dia: { tone: "bg-brand-50 text-ink-900 ring-1 ring-inset ring-brand-300 hover:bg-brand-100", label: "sábado" },
+  feriado: { tone: "bg-brand-600 text-white hover:bg-brand-700", label: "plantão" },
 };
 
-function CellChip({ cell, onClick, error, flash }: { cell?: Cell; onClick: () => void; error?: boolean; flash?: boolean }) {
-  const base = (flash ? "ec-cell-flash " : "") + "relative flex h-12 w-full flex-col items-center justify-center rounded-lg text-[11px] font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500";
+function CellChip({ cell, onClick, error, flash, normal }: { cell?: Cell; onClick: () => void; error?: boolean; flash?: boolean; normal?: string }) {
+  const base = (flash ? "ec-cell-flash " : "") + "relative flex h-11 w-full flex-col items-center justify-center rounded-lg text-[11px] font-medium leading-tight transition-[background-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500";
   const ring = error ? " ring-2 ring-inset ring-bad-600" : "";
   if (!cell) return <div className={`${base} bg-surface-muted`} />;
   const lock = cell.locked ? <Lock size={9} className="absolute right-1.5 top-1.5 opacity-55" aria-label="Ajuste manual" /> : null;
+  const range = `${hh(cell.start)}–${hh(cell.end)}`;
   switch (cell.status) {
     case "trabalho": {
-      const dark = cell.shift === "fechamento" || cell.shift === "rodizio" || cell.shift === "feriado";
+      const isNormal = normal === `${cell.start}-${cell.end}` && (!cell.shift || cell.shift === "fixo");
+      if (isNormal)
+        return (
+          <button onClick={onClick} className={`${base} bg-surface-muted text-neutral-600 hover:bg-slate-100${ring}`} aria-label={`Horário normal, ${cell.start} às ${cell.end}`}>
+            {lock}
+            <span className="num text-[12px]">{range}</span>
+          </button>
+        );
+      const ex = EXCEPTION[cell.shift ?? ""] ?? { tone: "bg-brand-50 text-ink-900 ring-1 ring-inset ring-brand-300 hover:bg-brand-100", label: "outro" };
       return (
-        <button onClick={onClick} className={`${base} ${CHIP_TONE[cell.shift ?? "fixo"] ?? CHIP_TONE.fixo}${ring}`} aria-label={`Trabalho das ${cell.start} às ${cell.end}`}>
+        <button onClick={onClick} className={`${base} ${ex.tone}${ring}`} aria-label={`${ex.label}: ${cell.start} às ${cell.end}`}>
           {lock}
-          <span className="num text-[12px] font-semibold">{cell.start}</span>
-          <span className={`num text-[11px] ${dark ? "text-white/70" : "text-brand-700/75"}`}>{cell.end}</span>
+          <span className="num text-[13px] font-semibold">{range}</span>
+          <span className="text-[10px] font-medium uppercase tracking-[0.04em] opacity-75">{ex.label}</span>
         </button>
       );
     }
     case "folga":
-      return <button onClick={onClick} className={`${base} border border-dashed border-line-strong bg-white text-neutral-600 hover:border-brand-500 hover:text-brand-700${ring}`}>{lock}<span className="text-[12px] font-semibold">Folga</span></button>;
+      return <button onClick={onClick} className={`${base} border border-dashed border-line-strong bg-white text-ink-900 hover:border-brand-500 hover:text-brand-700${ring}`}>{lock}<span className="text-[12px] font-semibold">Folga</span></button>;
     case "ausencia":
       return <button onClick={onClick} className={`${base} bg-warn-50 text-warn-600 hover:bg-[#FDEFD0]${ring}`}>{lock}<span className="text-[11px] font-semibold">{cellText(cell).charAt(0) + cellText(cell).slice(1).toLowerCase()}</span></button>;
     case "feriado":
       return <button onClick={onClick} className={`${base} bg-slate-100 text-slate-600 hover:bg-slate-200${ring}`}>{lock}<span className="text-[12px] font-semibold">Feriado</span></button>;
     default:
-      return <div className={`${base} bg-surface-muted text-slate-400`}><span className="text-[12px] font-semibold">Folga</span><span className="text-[10px]">setor fechado</span></div>;
+      return <div className={`${base} text-slate-300`} aria-label="Setor fechado"><span className="text-[13px]">—</span></div>;
   }
 }
 
@@ -472,7 +473,7 @@ function MobileDayView({ days, employees, schedule, onEdit, flash }: { days: str
                 <div className="truncate text-xs text-neutral-600">{e.role}</div>
               </div>
               <div className="w-[104px]">
-                <CellChip cell={c} flash={flash?.has(`${e.id}|${d}`)} onClick={() => c?.status !== "fechado" && onEdit(e, d)} />
+                <CellChip cell={c} normal={e.fixedStart && e.fixedEnd ? `${e.fixedStart}-${e.fixedEnd}` : undefined} flash={flash?.has(`${e.id}|${d}`)} onClick={() => c?.status !== "fechado" && onEdit(e, d)} />
               </div>
             </div>
           );
@@ -485,19 +486,18 @@ function MobileDayView({ days, employees, schedule, onEdit, flash }: { days: str
 function Legend() {
   const sw = "h-3.5 w-5 rounded";
   const items: [string, string][] = [
-    [`${sw} bg-brand-50 ring-1 ring-inset ring-brand-300`, "Trabalho"],
+    [`${sw} bg-surface-muted ring-1 ring-inset ring-line`, "Horário normal"],
     [`${sw} bg-ink-900`, "Fecha o setor (rodízio)"],
-    [`${sw} bg-brand-100 ring-1 ring-inset ring-brand-300`, "Cobre o horário de quem está no rodízio"],
+    [`${sw} bg-brand-100 ring-1 ring-inset ring-brand-300`, "Cobre quem está no rodízio"],
+    [`${sw} bg-brand-50 ring-1 ring-inset ring-brand-300`, "Turno do sábado"],
     [`${sw} bg-brand-600`, "Plantão de feriado"],
     [`${sw} border border-dashed border-line-strong bg-white`, "Folga"],
-    [`${sw} bg-slate-100 ring-1 ring-inset ring-line-strong`, "Feriado"],
     [`${sw} bg-warn-50 ring-1 ring-inset ring-warn-600/30`, "Férias ou ausência"],
   ];
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-neutral-600">
       {items.map(([c, l]) => <span key={l} className="flex items-center gap-2"><span className={c} />{l}</span>)}
       <span className="flex items-center gap-1.5"><Lock size={11} /> Ajuste manual</span>
-      <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded ring-2 ring-inset ring-bad-600" /> Fora da regra</span>
     </div>
   );
 }
@@ -507,7 +507,7 @@ function CellEditor({ employee, date, cell, onClose, onSet }: { employee: Employ
   const hours = Math.min(employee.dailyHours, ws.settings.dailyLimit);
   const special: { id: "fixo" | "rodizio" | "feriado" | "dia"; label: string; start: string; end: string }[] = [];
   if (hasFixedHours(employee)) special.push({ id: "fixo", label: "Horário fixo", start: employee.fixedStart!, end: employee.fixedEnd! });
-  if (ws.settings.lateShiftStart && ws.settings.lateShiftEnd) special.push({ id: "rodizio", label: "Rodízio fim do dia", start: ws.settings.lateShiftStart, end: ws.settings.lateShiftEnd });
+  if (ws.settings.lateShiftStart && ws.settings.lateShiftEnd) special.push({ id: "rodizio", label: "Rodízio do fim do dia", start: ws.settings.lateShiftStart, end: ws.settings.lateShiftEnd });
   const isHoliday = !!holidayOn(ws.settings, date);
   const dayShifts = isHoliday ? ws.settings.holidayShifts : (ws.settings.dayHours?.[weekday(date)]?.shifts ?? []);
   special.unshift(...dayShifts.map((t) => ({ id: isHoliday ? ("feriado" as const) : ("dia" as const), label: isHoliday ? "Plantão de feriado" : "Turno do dia", start: t.start, end: t.end })));
@@ -524,7 +524,7 @@ function CellEditor({ employee, date, cell, onClose, onSet }: { employee: Employ
             </button>
           );
         })}
-        {ws.settings.shifts.map((s) => (
+        {!hasFixedHours(employee) && ws.settings.shifts.map((s) => (
           <button key={s.id} onClick={() => onSet({ status: "trabalho", shift: s.id, start: s.start, end: endTime(s.start, hours), hours, locked: true })} className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition-colors hover:border-brand-500 ${cell?.shift === s.id && cell.status === "trabalho" ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" : "border-line"}`}>
             <span className="font-medium text-ink-900">{s.label}</span>
             <span className="num text-[13px] text-neutral-600">{s.start}–{endTime(s.start, hours)} · {hoursLabel(hours)}</span>

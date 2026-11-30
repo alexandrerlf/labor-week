@@ -26,7 +26,7 @@ export default function ConfigPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Ajustes" title="Loja e regras" subtitle="Horário da loja, mínimo de pessoas por dia e a fase da regra 5x2." />
+      <PageHeader title="Loja e regras" subtitle="Horário da loja, mínimo de pessoas por dia e a fase da regra 5x2." />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 [&>*]:min-w-0">
         <Card className="space-y-4 p-6">
           <div className="text-base font-semibold tracking-tight text-ink-900">Loja</div>
