@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
-  AlertTriangle, CalendarRange, Check, CheckCircle2, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Lock, Mail, MessageCircle, Printer, Share2, Sparkles, Unlock, Wand2,
+  AlertTriangle, CalendarRange, Check, Loader2, CheckCircle2, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Lock, Mail, MessageCircle, Printer, Share2, Sparkles, Unlock, Wand2,
 } from "lucide-react";
+import { ActionToast, type ToastData } from "@/components/Toast";
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, Modal, PageHeader, Segmented } from "@/components/ui";
 import { addDays, brDate, brShort, hoursLabel, mondayOf, todayLocal, WEEKDAY_SHORT, weekday } from "@/lib/dates";
 import { download, exportExcel, exportPdf, mailtoUrl, scheduleText, shareFile, whatsappUrl, cellText } from "@/lib/export";
@@ -42,19 +43,74 @@ export default function EscalaPage() {
 
   const employees = ws.employees.filter((e) => e.active);
 
-  const generate = () => {
-    const span = mode === "mes" ? monthSpan(month) : { startDate: mondayOf(start), weeks };
-    const [y, m] = month.split("-");
-    const name = mode === "mes" ? `Escala de ${MONTHS[Number(m) - 1]} de ${y}` : undefined;
-    const s = generateSchedule(ws.employees, ws.settings, {
-      startDate: span.startDate,
-      weeks: span.weeks,
-      name,
+  const [generating, setGenerating] = useState(false);
+  const [toast, setToast] = useState<ToastData | null>(null);
+  const [flash, setFlash] = useState<Set<string>>(new Set());
+  const closeToast = useCallback(() => setToast(null), []);
+
+  const generate = async () => {
+    if (generating) return;
+    setGenerating(true);
+    setToast(null);
+    // tempo mínimo para o estado "Gerando…" ser percebido (a geração em si leva poucos milissegundos)
+    await new Promise((r) => setTimeout(r, 550));
+    try {
+      const span = mode === "mes" ? monthSpan(month) : { startDate: mondayOf(start), weeks };
+      const [y, m] = month.split("-");
+      const name = mode === "mes" ? `Escala de ${MONTHS[Number(m) - 1]} de ${y}` : undefined;
       // reaproveita a escala salva desse período: os ajustes manuais (travados) são mantidos
-      previous: ws.schedules.find((x) => x.startDate === span.startDate && x.weeks === span.weeks) ?? null,
-    });
-    update((w) => ({ ...w, schedules: [s, ...w.schedules.filter((x) => x.id !== s.id)].slice(0, MAX_SCHEDULES), activeScheduleId: s.id }));
-    setWeek(0);
+      const before = ws.schedules.find((x) => x.startDate === span.startDate && x.weeks === span.weeks) ?? null;
+      const s = generateSchedule(ws.employees, ws.settings, { startDate: span.startDate, weeks: span.weeks, name, previous: before });
+
+      // o que mudou em relação à versão anterior
+      const changed = new Set<string>();
+      let kept = 0;
+      for (const [empId, row] of Object.entries(s.assignments)) {
+        for (const [d, c] of Object.entries(row)) {
+          if (c.locked) kept++;
+          const old = before?.assignments[empId]?.[d];
+          const same = old && old.status === c.status && old.start === c.start && old.end === c.end;
+          if (!same) changed.add(`${empId}|${d}`);
+        }
+      }
+      const v = validate(s, ws.employees, ws.settings);
+      const errs = v.filter((x) => x.severity === "erro").length;
+      const warns = v.length - errs;
+
+      const prevSchedules = ws.schedules;
+      const prevActive = ws.activeScheduleId;
+      update((w) => ({ ...w, schedules: [s, ...w.schedules.filter((x) => x.id !== s.id)].slice(0, MAX_SCHEDULES), activeScheduleId: s.id }));
+      setWeek(0);
+
+      // leva a grade para a tela (no celular ela fica abaixo do botão), respeitando "reduzir movimento"
+      requestAnimationFrame(() => {
+        const el = document.getElementById("escala-grade");
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        if (r.top < 0 || r.top > window.innerHeight * 0.6) {
+          const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+          el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+        }
+      });
+      if (before) {
+        setFlash(changed);
+        setTimeout(() => setFlash(new Set()), 1600);
+      }
+      const parts: string[] = [];
+      if (before) parts.push(changed.size === 0 ? "Nada mudou: a escala já estava atualizada." : `${changed.size} ${changed.size === 1 ? "célula mudou" : "células mudaram"}.`);
+      else parts.push(`${s.weeks} semanas montadas para ${Object.keys(s.assignments).length} pessoas.`);
+      if (kept) parts.push(`${kept} ${kept === 1 ? "ajuste manual mantido" : "ajustes manuais mantidos"}.`);
+      parts.push(errs ? `${errs} ${errs === 1 ? "problema" : "problemas"} para corrigir.` : warns ? `${warns} ${warns === 1 ? "alerta" : "alertas"} para conferir.` : "Tudo dentro da regra.");
+      setToast({
+        id: Date.now(),
+        tone: errs || warns ? "warn" : "ok",
+        title: errs || warns ? "Escala gerada. Confira os alertas antes de publicar." : before ? "Escala gerada novamente" : "Escala gerada",
+        description: parts.join(" "),
+        action: { label: "Desfazer", onClick: () => update((w) => ({ ...w, schedules: prevSchedules, activeScheduleId: prevActive })) },
+      });
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const openSchedule = (id: string) => {
@@ -73,6 +129,7 @@ export default function EscalaPage() {
           s.id !== schedule.id ? s : { ...s, updatedAt: new Date().toISOString(), assignments: { ...s.assignments, [empId]: { ...s.assignments[empId], [d]: c! } } },
         ),
       }));
+    setToast(null);
     write(nextCell);
     // avisa na hora se a mudança quebrou alguma regra (ex.: 2 folgas na semana)
     const after = { ...schedule, assignments: { ...schedule.assignments, [empId]: { ...schedule.assignments[empId], [d]: nextCell } } };
@@ -151,8 +208,8 @@ export default function EscalaPage() {
               </label>
             </>
           )}
-          <Button icon={<Wand2 size={16} />} onClick={generate} className="md:ml-1">
-            {schedule ? "Gerar novamente" : "Gerar escala automática"}
+          <Button icon={generating ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />} onClick={generate} disabled={generating} aria-busy={generating} className="md:ml-1 md:min-w-[190px]">
+            {generating ? "Gerando…" : schedule ? "Gerar novamente" : "Gerar escala automática"}
           </Button>
           {ws.schedules.length > 1 && (
             <label className="block md:ml-auto">
@@ -169,11 +226,11 @@ export default function EscalaPage() {
       </Card>
 
       {!schedule ? (
-        <EmptyState icon={<Wand2 size={24} />} title="Nenhuma escala ainda" text={`Escolha a semana de início e toque em "Gerar escala automática". O app distribui as folgas respeitando a 5x2, os domingos, as férias e a cobertura mínima.`} action={<Button icon={<Wand2 size={16} />} onClick={generate}>Gerar escala automática</Button>} />
+        <EmptyState icon={<Wand2 size={24} />} title="Nenhuma escala ainda" text={`Escolha a semana de início e toque em "Gerar escala automática". O app distribui as folgas respeitando a 5x2, os domingos, as férias e a cobertura mínima.`} action={<Button icon={generating ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />} onClick={generate} disabled={generating} aria-busy={generating}>{generating ? "Gerando…" : "Gerar escala automática"}</Button>} />
       ) : (
         <div className="grid gap-5 2xl:grid-cols-[1fr_340px]">
           <div className="min-w-0 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div id="escala-grade" className="flex scroll-mt-20 flex-wrap items-center justify-between gap-3 md:scroll-mt-6">
               <div className="flex items-center gap-1 rounded-xl border border-line bg-white p-1">
                 <button className="grid h-8 w-8 place-items-center rounded-lg text-neutral-600 transition-colors hover:bg-slate-100 hover:text-ink-900 disabled:opacity-35" disabled={week === 0} onClick={() => setWeek(week - 1)} aria-label="Semana anterior"><ChevronLeft size={17} /></button>
                 <div className="px-2 text-center leading-tight">
@@ -200,7 +257,8 @@ export default function EscalaPage() {
               </div>
             </div>
 
-            <MobileDayView days={days} employees={employees} schedule={schedule} onEdit={(e, d) => setEditCell({ e, d })} />
+            <div className={`space-y-4 transition-opacity duration-200 ${generating ? "pointer-events-none opacity-50" : ""}`} aria-busy={generating}>
+            <MobileDayView days={days} employees={employees} schedule={schedule} flash={flash} onEdit={(e, d) => setEditCell({ e, d })} />
 
             <Card className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[880px] border-collapse text-sm">
@@ -245,7 +303,7 @@ export default function EscalaPage() {
                         </td>
                         {days.map((d) => (
                           <td key={d} className={`px-1 py-1.5 ${d === todayLocal() ? "bg-brand-50/50" : ""}`}>
-                            <CellChip cell={row[d]} onClick={() => row[d]?.status !== "fechado" && setEditCell({ e, d })} error={weekViol.some((v) => v.employeeId === e.id && v.date === d)} />
+                            <CellChip cell={row[d]} flash={flash.has(`${e.id}|${d}`)} onClick={() => row[d]?.status !== "fechado" && setEditCell({ e, d })} error={weekViol.some((v) => v.employeeId === e.id && v.date === d)} />
                           </td>
                         ))}
                         <td className={`num px-4 text-right text-[13px] font-semibold ${total > ws.settings.weeklyLimit ? "text-bad-600" : "text-ink-900"}`}>{hoursLabel(total)}</td>
@@ -255,6 +313,7 @@ export default function EscalaPage() {
                 </tbody>
               </table>
             </Card>
+            </div>
             <Legend />
           </div>
 
@@ -308,6 +367,8 @@ export default function EscalaPage() {
         />
       )}
 
+      <ActionToast toast={toast} onClose={closeToast} />
+
       {warning && (
         <Modal
           open
@@ -350,8 +411,8 @@ const CHIP_TONE: Record<string, string> = {
   feriado: "bg-brand-600 text-white hover:bg-brand-700",
 };
 
-function CellChip({ cell, onClick, error }: { cell?: Cell; onClick: () => void; error?: boolean }) {
-  const base = "relative flex h-12 w-full flex-col items-center justify-center rounded-lg text-[11px] font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500";
+function CellChip({ cell, onClick, error, flash }: { cell?: Cell; onClick: () => void; error?: boolean; flash?: boolean }) {
+  const base = (flash ? "ec-cell-flash " : "") + "relative flex h-12 w-full flex-col items-center justify-center rounded-lg text-[11px] font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500";
   const ring = error ? " ring-2 ring-inset ring-bad-600" : "";
   if (!cell) return <div className={`${base} bg-surface-muted`} />;
   const lock = cell.locked ? <Lock size={9} className="absolute right-1.5 top-1.5 opacity-55" aria-label="Ajuste manual" /> : null;
@@ -377,7 +438,7 @@ function CellChip({ cell, onClick, error }: { cell?: Cell; onClick: () => void; 
   }
 }
 
-function MobileDayView({ days, employees, schedule, onEdit }: { days: string[]; employees: Employee[]; schedule: Schedule; onEdit: (e: Employee, d: string) => void }) {
+function MobileDayView({ days, employees, schedule, onEdit, flash }: { days: string[]; employees: Employee[]; schedule: Schedule; onEdit: (e: Employee, d: string) => void; flash?: Set<string> }) {
   const { ws } = useStore();
   const today = todayLocal();
   const [sel, setSel] = useState(() => Math.max(0, days.indexOf(today)));
@@ -411,7 +472,7 @@ function MobileDayView({ days, employees, schedule, onEdit }: { days: string[]; 
                 <div className="truncate text-xs text-neutral-600">{e.role}</div>
               </div>
               <div className="w-[104px]">
-                <CellChip cell={c} onClick={() => c?.status !== "fechado" && onEdit(e, d)} />
+                <CellChip cell={c} flash={flash?.has(`${e.id}|${d}`)} onClick={() => c?.status !== "fechado" && onEdit(e, d)} />
               </div>
             </div>
           );
