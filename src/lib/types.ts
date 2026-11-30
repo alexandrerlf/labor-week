@@ -75,7 +75,7 @@ export interface Settings {
   womenFortnightlySunday: boolean;
   /** Preferir as duas folgas em dias seguidos */
   preferConsecutiveOff: boolean;
-  /** Dias em que a folga da semana pode cair (ex.: terça e sexta). Vazio ou ausente = qualquer dia. */
+  /** Dias em que a folga da semana pode cair (ex.: de terça a sexta). Vazio ou ausente = qualquer dia. */
   allowedOffDays?: Weekday[];
   /** Faixa coberta pelo rodízio semanal (ex.: 14:00–20:00) */
   lateShiftStart: string;

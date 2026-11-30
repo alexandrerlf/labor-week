@@ -188,7 +188,7 @@ export function generateSchedule(
       let bestScore = -Infinity;
       // candidatos: folgas forçadas + 0, 1 ou 2 folgas escolhidas
       const candidates: boolean[][] = [forcedOff.slice()];
-      // folga escolhida só nos dias permitidos (ex.: terça ou sexta), quando configurado
+      // folga escolhida só nos dias permitidos (ex.: de terça a sexta), quando configurado
       const allowed = settings.allowedOffDays?.length ? settings.allowedOffDays : null;
       const canOff = (i: number) => !allowed || allowed.includes(weekday(days[i]));
       for (let a = 0; a < 7; a++) {
@@ -302,7 +302,7 @@ export function generateSchedule(
     // correção da semana: dia abaixo do mínimo troca uma folga escolhida com outro dia permitido que tenha gente sobrando,
     // sem abrir buraco no horário (a escolha pessoa a pessoa não enxerga o conjunto)
     const allowedDays = settings.allowedOffDays?.length ? settings.allowedOffDays : null;
-    // só quando há dias de folga definidos (ex.: setor com terça/sexta) e nunca no domingo, que tem regras próprias
+    // só quando há dias de folga definidos (ex.: setor de terça a sexta) e nunca no domingo, que tem regras próprias
     const plain = (i: number) => !!allowedDays && weekday(days[i]) !== 0 && isOpen(days[i]) && !holidayWorkers.has(days[i]) && !dayRoster.has(days[i]);
     const workingOn = (i: number) => active.filter((x) => assignments[x.id][days[i]]?.status === "trabalho");
     const gapsWithout = (i: number, id: string) => {

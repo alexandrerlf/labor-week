@@ -141,7 +141,7 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
       }
     });
 
-    // folga da semana só nos dias permitidos (ex.: terça ou sexta)
+    // folga da semana só nos dias permitidos (ex.: de terça a sexta)
     const allowedOff = settings.allowedOffDays?.length ? settings.allowedOffDays : null;
     if (allowedOff) {
       days.forEach((d) => {
@@ -149,7 +149,7 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
         if (row[d]?.status !== "folga" || allowedOff.includes(wd) || wd === 0 || holidays.has(d)) return;
         if (settings.dayHours?.[wd]?.shifts?.length) return; // dia com escala própria (ex.: sábado): folgar é normal
         out.push({ severity: "alerta", code: "folga_dia", employeeId: e.id, date: d,
-          message: `${e.name} folga em ${WEEKDAY_SINGULAR[wd]}, ${brDate(d)}. A folga da semana deve cair em ${allowedOff.map((x) => WEEKDAY_SINGULAR[x]).join(" ou ")}.` });
+          message: `${e.name} folga em ${WEEKDAY_SINGULAR[wd]}, ${brDate(d)}. A folga da semana deve cair ${daysLabel(allowedOff)}.` });
       });
     }
 
@@ -228,6 +228,14 @@ export function violationKey(v: Violation): string {
 export function newViolations(before: Violation[], after: Violation[]): Violation[] {
   const seen = new Set(before.map(violationKey));
   return after.filter((v) => !seen.has(violationKey(v)));
+}
+
+/** [2,3,4,5] → "de terça a sexta"; [2,5] → "em terça ou sexta" */
+function daysLabel(ds: number[]): string {
+  const sorted = [...ds].sort((a, b) => a - b);
+  const contiguous = sorted.length > 2 && sorted.every((d, i) => i === 0 || d === sorted[i - 1] + 1);
+  if (contiguous) return `de ${WEEKDAY_SINGULAR[sorted[0]]} a ${WEEKDAY_SINGULAR[sorted[sorted.length - 1]]}`;
+  return `em ${sorted.map((d) => WEEKDAY_SINGULAR[d]).join(" ou ")}`;
 }
 
 const WEEKDAY_PLURAL = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];

@@ -43,7 +43,8 @@ function normalize(parsed: Workspace): Workspace {
 
 /**
  * Regras do setor de dez/2026, aplicadas uma vez em quem já usa o modelo do setor (sábado com equipes alternadas):
- *  - a folga da semana cai na terça ou na sexta (só se o campo ainda não existir);
+ *  - a folga da semana cai de terça a sexta (se o campo não existir, ou se ainda estiver na versão
+ *    anterior desta regra, só terça e sexta);
  *  - quando a Thais entra no rodízio 14–20, o Isaac cobre o horário dela (só se o campo ainda não existir).
  */
 function migrateSectorRules(w: Workspace): Workspace {
@@ -54,7 +55,9 @@ function migrateSectorRules(w: Workspace): Workspace {
   if (thais && isaac && thais.lateCoveredBy === undefined) {
     employees = employees.map((e) => (e.id === thais.id ? { ...e, lateCoveredBy: isaac.id } : e));
   }
-  const settings = w.settings.allowedOffDays === undefined ? { ...w.settings, allowedOffDays: [2, 5] as Weekday[] } : w.settings;
+  const off = w.settings.allowedOffDays;
+  const outdated = off === undefined || (off.length === 2 && off.includes(2) && off.includes(5));
+  const settings = outdated ? { ...w.settings, allowedOffDays: [2, 3, 4, 5] as Weekday[] } : w.settings;
   return employees === w.employees && settings === w.settings ? w : { ...w, employees, settings };
 }
 
