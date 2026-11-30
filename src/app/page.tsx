@@ -2,12 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, CalendarCheck2, Check, CalendarOff, Coffee, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarCheck2, Check, CalendarOff, Coffee, ShieldCheck, Users, Wand2 } from "lucide-react";
 import { Avatar, Badge, Button, Card, CardHeader, PageHeader, Stat } from "@/components/ui";
 import { addDays, brDate, brShort, hoursLabel, mondayOf, todayLocal, toMinutes, WEEKDAY_LONG, WEEKDAY_SHORT, weekday } from "@/lib/dates";
-import { demoEmployees } from "@/lib/defaults";
-import { generateSchedule } from "@/lib/generator";
-import { LEGAL, scheduleDays } from "@/lib/rules";
+import { scheduleDays } from "@/lib/rules";
 import { useStore } from "@/lib/store";
 import { useActiveSchedule } from "@/lib/useSchedule";
 
@@ -23,7 +21,7 @@ function useNow() {
 }
 
 export default function Painel() {
-  const { ws, update, ready } = useStore();
+  const { ws, ready } = useStore();
   const { schedule, violations, score } = useActiveSchedule();
   const now = useNow();
   const today = todayLocal();
@@ -75,20 +73,6 @@ export default function Painel() {
         </div>
         <div className="mt-6 flex flex-wrap gap-2">
           <Link href="/equipe"><Button icon={<Users size={16} />}>Cadastrar equipe</Button></Link>
-          <Button
-            variant="secondary"
-            icon={<Sparkles size={16} />}
-            onClick={() =>
-              update((w) => {
-                const emps = demoEmployees();
-                const start = mondayOf(todayLocal() < LEGAL.phase1Start ? LEGAL.phase1Start : todayLocal());
-                const s = generateSchedule(emps, w.settings, { startDate: start, weeks: 4 });
-                return { ...w, settings: { ...w.settings, storeName: "Loja exemplo" }, employees: emps, schedules: [s], activeScheduleId: s.id };
-              })
-            }
-          >
-            Ver com dados de exemplo
-          </Button>
         </div>
       </>
     );

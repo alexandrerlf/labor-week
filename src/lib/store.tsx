@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session } from "@supabase/supabase-js";
 import { emptyWorkspace } from "./defaults";
 import { getSupabase } from "./supabase";
-import type { Workspace } from "./types";
+import type { Weekday, Workspace } from "./types";
 
 const KEY = "escala-certa:workspace:v1";
 const BACKUP_KEY = "escala-certa:workspace:v1:anterior"; // cópia da versão anterior, caso a gravação falhe no meio
@@ -38,7 +38,56 @@ const Ctx = createContext<StoreValue | null>(null);
 
 function normalize(parsed: Workspace): Workspace {
   const base = emptyWorkspace();
-  return { ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } };
+  return migrateSectorRules(migrateSaturday({ ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } }));
+}
+
+/**
+ * Regras do setor de dez/2026, aplicadas uma vez em quem já usa o modelo do setor (sábado com equipes alternadas):
+ *  - a folga da semana cai na terça ou na sexta (só se o campo ainda não existir);
+ *  - quando a Thais entra no rodízio 14–20, o Isaac cobre o horário dela (só se o campo ainda não existir).
+ */
+function migrateSectorRules(w: Workspace): Workspace {
+  if (!w.settings.dayHours?.[6]?.alternate) return w;
+  const find = (n: string) => w.employees.find((e) => new RegExp(`^${n}\\b`, "i").test(e.name.trim()));
+  const thais = find("tha[ií]s"), isaac = find("isaac");
+  let employees = w.employees;
+  if (thais && isaac && thais.lateCoveredBy === undefined) {
+    employees = employees.map((e) => (e.id === thais.id ? { ...e, lateCoveredBy: isaac.id } : e));
+  }
+  const settings = w.settings.allowedOffDays === undefined ? { ...w.settings, allowedOffDays: [2, 5] as Weekday[] } : w.settings;
+  return employees === w.employees && settings === w.settings ? w : { ...w, employees, settings };
+}
+
+/**
+ * Sábado do setor (regra de nov/2026): a versão anterior do modelo tinha 2 turnos (8–14 e 12–18).
+ * Passa para 4 pessoas (8–14, 9–15, 11–17 e 12–18 com Isaac ou Dallyne) em equipes alternadas,
+ * mantendo equipe e escalas. Só mexe se a configuração ainda for exatamente a antiga.
+ */
+function migrateSaturday(w: Workspace): Workspace {
+  const sat = w.settings.dayHours?.[6];
+  const old = sat?.shifts?.map((t) => `${t.start}-${t.end}`).join(",") === "08:00-14:00,12:00-18:00";
+  if (!sat || !old || sat.alternate) return w;
+  const ids = w.employees.filter((e) => /^(isaac|dallyne)\b/i.test(e.name.trim())).map((e) => e.id);
+  return {
+    ...w,
+    settings: {
+      ...w.settings,
+      minStaff: w.settings.minStaff.map((n, i) => (i === 6 ? 4 : n)),
+      dayHours: {
+        ...w.settings.dayHours,
+        6: {
+          ...sat,
+          alternate: true,
+          shifts: [
+            { start: "08:00", end: "14:00" },
+            { start: "09:00", end: "15:00" },
+            { start: "11:00", end: "17:00" },
+            { start: "12:00", end: "18:00", ...(ids.length ? { eligible: ids } : {}) },
+          ],
+        },
+      },
+    },
+  };
 }
 
 function loadLocal(): Workspace {

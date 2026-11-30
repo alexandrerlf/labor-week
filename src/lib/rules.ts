@@ -75,6 +75,8 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
   const active = employees.filter((e) => e.active);
   const dailyLimit = settings.dailyLimit;
 
+  const holidays = new Map(allHolidays(settings).map((h) => [h.date, h.name]));
+
   for (const e of active) {
     const row = s.assignments[e.id] ?? {};
     let streak = 0;
@@ -128,6 +130,47 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
       }
     });
 
+    // dias com equipes alternadas (ex.: sábado): quem trabalhou num folga no seguinte
+    days.forEach((d, i) => {
+      const conf = settings.dayHours?.[weekday(d)];
+      // em feriados vale o revezamento de feriados (só 2 pessoas), não o das equipes
+      if (!conf?.alternate || i < 7 || !settings.openDays.includes(weekday(d)) || holidays.has(d) || holidays.has(days[i - 7])) return;
+      if (isWork(row[d]) && isWork(row[days[i - 7]])) {
+        out.push({ severity: "alerta", code: "dia_alternado", employeeId: e.id, date: d,
+          message: `${e.name} trabalha dois ${WEEKDAY_PLURAL[weekday(d)]} seguidos (${brDate(days[i - 7])} e ${brDate(d)}). Quem trabalha num ${WEEKDAY_SINGULAR[weekday(d)]} folga no seguinte.` });
+      }
+    });
+
+    // folga da semana só nos dias permitidos (ex.: terça ou sexta)
+    const allowedOff = settings.allowedOffDays?.length ? settings.allowedOffDays : null;
+    if (allowedOff) {
+      days.forEach((d) => {
+        const wd = weekday(d);
+        if (row[d]?.status !== "folga" || allowedOff.includes(wd) || wd === 0 || holidays.has(d)) return;
+        if (settings.dayHours?.[wd]?.shifts?.length) return; // dia com escala própria (ex.: sábado): folgar é normal
+        out.push({ severity: "alerta", code: "folga_dia", employeeId: e.id, date: d,
+          message: `${e.name} folga em ${WEEKDAY_SINGULAR[wd]}, ${brDate(d)}. A folga da semana deve cair em ${allowedOff.map((x) => WEEKDAY_SINGULAR[x]).join(" ou ")}.` });
+      });
+    }
+
+    // quem está no rodízio do fim do dia tem o horário normal coberto por outra pessoa (ex.: Thais 14–20 → Isaac 13–19)
+    const buddy = e.lateCoveredBy ? active.find((x) => x.id === e.lateCoveredBy) : undefined;
+    if (buddy && e.fixedStart && e.fixedEnd) {
+      for (let w = 0; w < s.weeks; w++) {
+        const wdays = range(addDays(s.startDate, w * 7), 7);
+        if (!wdays.some((d) => row[d]?.shift === "rodizio")) continue;
+        const brow = s.assignments[buddy.id] ?? {};
+        const wrong = wdays.find((d) => {
+          const c = brow[d];
+          return isWork(c) && !holidays.has(d) && !settings.dayHours?.[weekday(d)]?.shifts?.length && (c!.start !== e.fixedStart || c!.end !== e.fixedEnd);
+        });
+        if (wrong) {
+          out.push({ severity: "alerta", code: "cobertura_vinculada", employeeId: buddy.id, date: wrong,
+            message: `Na semana de ${brDate(wdays[0])}, ${e.name} está no rodízio do fim do dia: ${buddy.name} deve fazer ${e.fixedStart}–${e.fixedEnd} (está ${brow[wrong]!.start}–${brow[wrong]!.end} em ${brDate(wrong)}).` });
+        }
+      }
+    }
+
     // por semana
     for (let w = 0; w < s.weeks; w++) {
       const wd = range(addDays(s.startDate, w * 7), 7);
@@ -152,7 +195,6 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
   }
 
   // cobertura mínima (em feriados, o mínimo é a equipe de feriado)
-  const holidays = new Map(allHolidays(settings).map((h) => [h.date, h.name]));
   for (const d of days) {
     const wdIdx = weekday(d);
     if (!settings.openDays.includes(wdIdx)) continue;
@@ -187,6 +229,9 @@ export function newViolations(before: Violation[], after: Violation[]): Violatio
   const seen = new Set(before.map(violationKey));
   return after.filter((v) => !seen.has(violationKey(v)));
 }
+
+const WEEKDAY_PLURAL = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
+const WEEKDAY_SINGULAR = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
 /** Faixas [início, fim) em minutos dentro do expediente que nenhuma célula cobre */
 export function coverageGaps(cells: Cell[], openTime: string, closeTime: string): [number, number][] {

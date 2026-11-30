@@ -1,7 +1,7 @@
 import { addDays, fromMinutes, range, toMinutes, weekday } from "./dates";
 import { absenceOn, coverageGaps, dayWindow, endTime, fitWindow, LEGAL, weeklyLimitFor } from "./rules";
-import { hasFixedHours, holidayRoster, lateCoverFor, windowHours } from "./rotation";
-import type { Cell, Employee, Schedule, Settings, ShiftDef, ShiftId } from "./types";
+import { dayShiftRoster, hasFixedHours, holidayRoster, lateCoverFor, windowHours } from "./rotation";
+import type { Cell, Employee, Schedule, Settings, ShiftDef, ShiftId, TimeWindow } from "./types";
 
 /**
  * Gerador determinístico de escala 5x2.
@@ -81,7 +81,17 @@ export function generateSchedule(
     const list = holidayWorkers.get(d);
     return list ? !list.includes(e.id) : undefined;
   };
-  const minFor = (d: string) => (holidayWorkers.has(d) ? settings.holidayShifts.length : (settings.minStaff[weekday(d)] ?? 0));
+  // dias com turnos próprios (ex.: sábado com 4 pessoas em equipes alternadas): quem trabalha em cada turno
+  const lastDay = addDays(opts.startDate, opts.weeks * 7 - 1);
+  const dayRoster = new Map<string, Map<string, TimeWindow>>();
+  for (let wd = 0; wd < 7; wd++) for (const r of dayShiftRoster(employees, settings, wd, lastDay)) dayRoster.set(r.date, r.workers);
+  /** true = folga pela escala do dia; false = escalada; undefined = dia sem escala própria */
+  const rosterOff = (e: Employee, d: string) => {
+    const m = dayRoster.get(d);
+    return m ? !m.has(e.id) : undefined;
+  };
+  const minFor = (d: string) =>
+    holidayWorkers.has(d) ? settings.holidayShifts.length : dayRoster.has(d) ? dayRoster.get(d)!.size : (settings.minStaff[weekday(d)] ?? 0);
   const hoursOf = (e: Employee) =>
     Math.min(hasFixedHours(e) ? windowHours(e.fixedStart!, e.fixedEnd!) : e.dailyHours, settings.dailyLimit);
 
@@ -89,7 +99,12 @@ export function generateSchedule(
     const weekStart = addDays(opts.startDate, w * 7);
     const days = range(weekStart, 7); // seg..dom
     const weekLimit = Math.min(settings.weeklyLimit, weeklyLimitFor(weekStart));
-    const lateCover = lateCoverFor(active, settings, weekStart);
+    // quem trabalha nos dias com escala própria desta semana (ex.: sábado) não entra no rodízio do fim do dia
+    const busy = new Set(days.flatMap((d) => [...(dayRoster.get(d)?.keys() ?? [])]));
+    const lateCover = lateCoverFor(active, settings, weekStart, busy);
+    // quem cobre o horário normal da pessoa do rodízio nesta semana (ex.: Thais no 14–20 → Isaac faz 13–19)
+    const lateBuddy =
+      lateCover?.lateCoveredBy && hasFixedHours(lateCover) ? active.find((x) => x.id === lateCover.lateCoveredBy && x.id !== lateCover.id) : undefined;
 
     /** Célula de trabalho da pessoa no dia: feriado > rodízio do fim do dia > horário fixo > turnos da loja */
     const workCell = (e: Employee, d: string): Cell => {
@@ -99,21 +114,18 @@ export function generateSchedule(
         return { status: "trabalho", shift: "feriado", start: t.start, end: t.end, hours: windowHours(t.start, t.end) };
       }
       const win = dayWindow(settings, d);
-      const dayShifts = settings.dayHours?.[weekday(d)]?.shifts;
-      if (dayShifts?.length) {
-        // provisório: o turno do dia (ex.: sábado 8–14h / 12–18h) é distribuído depois que as folgas são definidas
-        const t = dayShifts[0];
-        return { status: "trabalho", shift: "dia", start: t.start, end: t.end, hours: windowHours(t.start, t.end) };
-      }
+      const rosterShift = dayRoster.get(d)?.get(e.id);
+      if (rosterShift) return { status: "trabalho", shift: "dia", start: rosterShift.start, end: rosterShift.end, hours: windowHours(rosterShift.start, rosterShift.end) };
       let start: string, end: string, shiftId: Cell["shift"];
       if (lateCover?.id === e.id) [start, end, shiftId] = [settings.lateShiftStart, settings.lateShiftEnd, "rodizio"];
+      else if (lateBuddy?.id === e.id) [start, end, shiftId] = [lateCover!.fixedStart!, lateCover!.fixedEnd!, "cobertura"];
       else if (hasFixedHours(e)) [start, end, shiftId] = [e.fixedStart!, e.fixedEnd!, "fixo"];
       else {
         const sh = pickShift(e, shifts, w, active.indexOf(e));
         [start, end, shiftId] = [sh.start, endTime(sh.start, hoursOf(e)), sh.id];
       }
       const fit = fitWindow(start, end, win.open, win.close);
-      const hours = shiftId === "fixo" || shiftId === "rodizio" ? windowHours(fit.start, fit.end) : hoursOf(e);
+      const hours = shiftId === "fixo" || shiftId === "rodizio" || shiftId === "cobertura" ? windowHours(fit.start, fit.end) : hoursOf(e);
       return { status: "trabalho", shift: shiftId, start: fit.start, end: fit.end, hours };
     };
 
@@ -141,7 +153,7 @@ export function generateSchedule(
       return active.filter((e) => {
         const locked = prevA[e.id]?.[d];
         if (locked?.locked) return locked.status === "trabalho";
-        return !absenceOn(e, d) && holidayOff(e, d) !== true;
+        return !absenceOn(e, d) && holidayOff(e, d) !== true && rosterOff(e, d) !== true;
       }).length;
     });
 
@@ -160,12 +172,12 @@ export function generateSchedule(
       const forcedOff = days.map((d) => {
         const locked = prevA[e.id]?.[d];
         if (locked?.locked) return locked.status !== "trabalho";
-        return !!absenceOn(e, d) || !isOpen(d) || holidayOff(e, d) === true;
+        return !!absenceOn(e, d) || !isOpen(d) || holidayOff(e, d) === true || rosterOff(e, d) === true;
       });
       const forcedWork = days.map((d) => {
         const locked = prevA[e.id]?.[d];
         if (locked?.locked) return locked.status === "trabalho";
-        return holidayOff(e, d) === false && !absenceOn(e, d);
+        return (holidayOff(e, d) === false || rosterOff(e, d) === false) && !absenceOn(e, d);
       });
 
       const female = e.gender === "F" && settings.womenFortnightlySunday;
@@ -176,13 +188,16 @@ export function generateSchedule(
       let bestScore = -Infinity;
       // candidatos: folgas forçadas + 0, 1 ou 2 folgas escolhidas
       const candidates: boolean[][] = [forcedOff.slice()];
+      // folga escolhida só nos dias permitidos (ex.: terça ou sexta), quando configurado
+      const allowed = settings.allowedOffDays?.length ? settings.allowedOffDays : null;
+      const canOff = (i: number) => !allowed || allowed.includes(weekday(days[i]));
       for (let a = 0; a < 7; a++) {
-        if (forcedOff[a]) continue;
+        if (forcedOff[a] || !canOff(a)) continue;
         const one = forcedOff.slice();
         one[a] = true;
         candidates.push(one);
         for (let b = a + 1; b < 7; b++) {
-          if (forcedOff[b]) continue;
+          if (forcedOff[b] || !canOff(b)) continue;
           const two = one.slice();
           two[b] = true;
           candidates.push(two);
@@ -211,7 +226,7 @@ export function generateSchedule(
           const wd = weekday(days[i]);
           if (!settings.openDays.includes(wd) || forcedOff[i]) return;
           const surplus = staff[i] - minFor(days[i]);
-          if (o) score += surplus >= 1 ? surplus * 2 : -30 + surplus * 10;
+          if (o) score += surplus >= 1 ? surplus * 2 : -60 + surplus * 25;
           // folga que deixa uma faixa do expediente sem ninguém pesa muito
           if (o && plan[i].has(e.id) && gapMinutes(i, e.id) > baseGap[i]) score -= 80;
         });
@@ -220,7 +235,12 @@ export function generateSchedule(
         // preferências
         off.forEach((o, i) => {
           if (o && !forcedOff[i] && e.preferredOff.includes(weekday(days[i]))) score += 8;
-          if (o && !forcedOff[i]) score -= 3 * offByWeekday[e.id][weekday(days[i])];
+          // justiça: alterna os dias de folga (conta a diferença para o dia em que a pessoa menos folgou)
+          if (o && !forcedOff[i]) {
+            const counts = offByWeekday[e.id];
+            const pool = (settings.allowedOffDays?.length ? settings.allowedOffDays : [1, 2, 3, 4, 5, 6]).map((x) => counts[x]);
+            score -= 3 * (counts[weekday(days[i])] - Math.min(...pool));
+          }
         });
         if (settings.preferConsecutiveOff) {
           for (let i = 0; i < 6; i++) if (off[i] && off[i + 1]) score += 4;
@@ -242,7 +262,7 @@ export function generateSchedule(
         const free = days
           .map((d, i) => ({ i, surplus: staff[i] - minFor(d) }))
           .filter((x) => !best![x.i])
-          .sort((a, b) => b.surplus - a.surplus);
+          .sort((a, b) => Number(canOff(b.i)) - Number(canOff(a.i)) || b.surplus - a.surplus);
         while (best.filter(Boolean).length < 2 && free.length) best[free.shift()!.i] = true;
       }
 
@@ -279,18 +299,37 @@ export function generateSchedule(
       }
     }
 
-    // dias com turnos próprios (ex.: sábado): divide quem trabalha entre os turnos, de quem entra mais cedo para mais tarde
-    days.forEach((d) => {
-      const dayShifts = settings.dayHours?.[weekday(d)]?.shifts;
-      if (!dayShifts?.length || holidayWorkers.has(d) || !isOpen(d)) return;
-      const on = active
-        .filter((e) => assignments[e.id][d]?.status === "trabalho" && !assignments[e.id][d].locked)
-        .sort((a, b) => (a.fixedStart ?? "99").localeCompare(b.fixedStart ?? "99") || active.indexOf(a) - active.indexOf(b));
-      on.forEach((e, k) => {
-        const t = dayShifts[Math.min(dayShifts.length - 1, Math.floor((k * dayShifts.length) / on.length))];
-        assignments[e.id][d] = { status: "trabalho", shift: "dia", start: t.start, end: t.end, hours: windowHours(t.start, t.end) };
-      });
-    });
+    // correção da semana: dia abaixo do mínimo troca uma folga escolhida com outro dia permitido que tenha gente sobrando,
+    // sem abrir buraco no horário (a escolha pessoa a pessoa não enxerga o conjunto)
+    const allowedDays = settings.allowedOffDays?.length ? settings.allowedOffDays : null;
+    // só quando há dias de folga definidos (ex.: setor com terça/sexta) e nunca no domingo, que tem regras próprias
+    const plain = (i: number) => !!allowedDays && weekday(days[i]) !== 0 && isOpen(days[i]) && !holidayWorkers.has(days[i]) && !dayRoster.has(days[i]);
+    const workingOn = (i: number) => active.filter((x) => assignments[x.id][days[i]]?.status === "trabalho");
+    const gapsWithout = (i: number, id: string) => {
+      const win = dayWindow(settings, days[i]);
+      return coverageGaps(workingOn(i).filter((x) => x.id !== id).map((x) => assignments[x.id][days[i]]), win.open, win.close).length;
+    };
+    for (let i = 0; i < 7; i++) {
+      if (!plain(i)) continue;
+      for (let guard = 0; workingOn(i).length < minFor(days[i]) && guard < active.length; guard++) {
+        let moved = false;
+        for (const x of active) {
+          const ci = assignments[x.id][days[i]];
+          if (ci?.status !== "folga" || ci.locked) continue;
+          for (let j = 0; j < 7 && !moved; j++) {
+            const cj = assignments[x.id][days[j]];
+            if (j === i || !plain(j) || cj?.status !== "trabalho" || cj.locked) continue;
+            if (allowedDays && !allowedDays.includes(weekday(days[j]))) continue;
+            if (workingOn(j).length - 1 < minFor(days[j]) || gapsWithout(j, x.id) > 0) continue;
+            assignments[x.id][days[i]] = workCell(x, days[i]);
+            assignments[x.id][days[j]] = { status: "folga" };
+            moved = true;
+          }
+          if (moved) break;
+        }
+        if (!moved) break;
+      }
+    }
   }
 
   const now = new Date().toISOString();

@@ -14,7 +14,7 @@ export interface Absence {
 
 export type ShiftId = "abertura" | "intermediario" | "fechamento";
 /** Turnos especiais: horário fixo da pessoa e a semana do rodízio de fim do dia */
-export type CellShift = ShiftId | "fixo" | "rodizio" | "feriado" | "dia";
+export type CellShift = ShiftId | "fixo" | "rodizio" | "feriado" | "dia" | "cobertura";
 
 export type HolidayRegion = "manaus" | "nacional" | "nenhum";
 
@@ -40,6 +40,8 @@ export interface Employee {
   fixedEnd?: string;
   /** Entra no rodízio do fim do dia: 1 semana por vez cobre o horário de fechamento */
   rotatesLate?: boolean;
+  /** Quem cobre o horário normal desta pessoa na semana em que ela está no rodízio (id; "" = ninguém) */
+  lateCoveredBy?: string;
   /** Pode ser escalada em feriados (padrão: sim) */
   worksHolidays?: boolean;
   active: boolean;
@@ -73,6 +75,8 @@ export interface Settings {
   womenFortnightlySunday: boolean;
   /** Preferir as duas folgas em dias seguidos */
   preferConsecutiveOff: boolean;
+  /** Dias em que a folga da semana pode cair (ex.: terça e sexta). Vazio ou ausente = qualquer dia. */
+  allowedOffDays?: Weekday[];
   /** Faixa coberta pelo rodízio semanal (ex.: 14:00–20:00) */
   lateShiftStart: string;
   lateShiftEnd: string;
@@ -91,11 +95,16 @@ export interface Settings {
 export interface TimeWindow {
   start: string; // HH:MM
   end: string; // HH:MM
+  /** Só estas pessoas podem fazer este turno (ids). Vazio = qualquer pessoa. */
+  eligible?: string[];
 }
 
 /** Horário especial de um dia da semana. Com `shifts`, quem trabalha no dia é dividido entre esses turnos. */
 export interface DayHours extends TimeWindow {
+  /** Uma pessoa por turno neste dia (ex.: sábado 8–14, 9–15, 11–17 e 12–18) */
   shifts?: TimeWindow[];
+  /** Quem trabalhou neste dia na semana anterior folga nele nesta semana (equipes alternadas) */
+  alternate?: boolean;
 }
 
 export type CellStatus = "trabalho" | "folga" | "ausencia" | "fechado" | "feriado";
