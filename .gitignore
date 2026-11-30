@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# binário do motor da skill Impeccable (baixado na primeira execução)
+.claude/skills/impeccable/scripts/bin/
