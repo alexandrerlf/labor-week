@@ -104,8 +104,8 @@ export function sectorTemplate(): { settings: Partial<Settings>; employees: Empl
         },
       },
       minStaff: [0, 6, 6, 6, 6, 6, 4],
-      // a folga da semana (quem trabalha o sábado) cai sempre na terça ou na sexta
-      allowedOffDays: [2, 5],
+      // a folga da semana (quem trabalha o sábado) cai sempre de terça a sexta, nunca na segunda
+      allowedOffDays: [2, 3, 4, 5],
       shifts: defaultShifts(openTime, closeTime),
       lateShiftStart: "14:00",
       lateShiftEnd: closeTime,

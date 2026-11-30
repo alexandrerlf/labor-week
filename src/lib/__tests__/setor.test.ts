@@ -238,7 +238,7 @@ describe("setor com horário fixo", () => {
     expect(weeksChecked).toBeGreaterThan(3);
   });
 
-  it("a folga da semana cai sempre na terça ou na sexta (12 meses)", () => {
+  it("a folga da semana cai sempre de terça a sexta, nunca na segunda (12 meses)", () => {
     const { settings, employees } = setor();
     const holidays = new Set(allHolidays(settings).map((h) => h.date));
     for (let m = 1; m <= 12; m++) {
@@ -247,13 +247,13 @@ describe("setor com horário fixo", () => {
       for (const e of employees) {
         for (const d of range(span.startDate, span.weeks * 7)) {
           const wd = weekday(d);
-          if (wd >= 1 && wd <= 5 && !holidays.has(d) && s.assignments[e.id][d].status === "folga") expect([2, 5]).toContain(wd);
+          if (wd >= 1 && wd <= 5 && !holidays.has(d) && s.assignments[e.id][d].status === "folga") expect([2, 3, 4, 5]).toContain(wd);
         }
       }
     }
   });
 
-  it("o verificador avisa folga fora de terça/sexta e Isaac fora do 13–19 na semana da Thais", () => {
+  it("o verificador avisa folga fora de terça a sexta e Isaac fora do 13–19 na semana da Thais", () => {
     const { settings, employees } = setor();
     const span = monthSpan("2027-06");
     const s = generateSchedule(employees, settings, span);
