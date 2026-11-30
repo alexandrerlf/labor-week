@@ -346,6 +346,7 @@ const CHIP_TONE: Record<string, string> = {
   intermediario: "bg-brand-50 text-ink-900 hover:bg-brand-100",
   fechamento: "bg-ink-900 text-white hover:bg-ink-800",
   rodizio: "bg-ink-900 text-white hover:bg-ink-800",
+  cobertura: "bg-brand-100 text-ink-900 ring-1 ring-inset ring-brand-300 hover:bg-brand-50",
   feriado: "bg-brand-600 text-white hover:bg-brand-700",
 };
 
@@ -425,6 +426,7 @@ function Legend() {
   const items: [string, string][] = [
     [`${sw} bg-brand-50 ring-1 ring-inset ring-brand-300`, "Trabalho"],
     [`${sw} bg-ink-900`, "Fecha o setor (rodízio)"],
+    [`${sw} bg-brand-100 ring-1 ring-inset ring-brand-300`, "Cobre o horário de quem está no rodízio"],
     [`${sw} bg-brand-600`, "Plantão de feriado"],
     [`${sw} border border-dashed border-line-strong bg-white`, "Folga"],
     [`${sw} bg-slate-100 ring-1 ring-inset ring-line-strong`, "Feriado"],

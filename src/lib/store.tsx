@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session } from "@supabase/supabase-js";
 import { emptyWorkspace } from "./defaults";
 import { getSupabase } from "./supabase";
-import type { Workspace } from "./types";
+import type { Weekday, Workspace } from "./types";
 
 const KEY = "escala-certa:workspace:v1";
 const BACKUP_KEY = "escala-certa:workspace:v1:anterior"; // cópia da versão anterior, caso a gravação falhe no meio
@@ -38,7 +38,24 @@ const Ctx = createContext<StoreValue | null>(null);
 
 function normalize(parsed: Workspace): Workspace {
   const base = emptyWorkspace();
-  return migrateSaturday({ ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } });
+  return migrateSectorRules(migrateSaturday({ ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } }));
+}
+
+/**
+ * Regras do setor de dez/2026, aplicadas uma vez em quem já usa o modelo do setor (sábado com equipes alternadas):
+ *  - a folga da semana cai na terça ou na sexta (só se o campo ainda não existir);
+ *  - quando a Thais entra no rodízio 14–20, o Isaac cobre o horário dela (só se o campo ainda não existir).
+ */
+function migrateSectorRules(w: Workspace): Workspace {
+  if (!w.settings.dayHours?.[6]?.alternate) return w;
+  const find = (n: string) => w.employees.find((e) => new RegExp(`^${n}\\b`, "i").test(e.name.trim()));
+  const thais = find("tha[ií]s"), isaac = find("isaac");
+  let employees = w.employees;
+  if (thais && isaac && thais.lateCoveredBy === undefined) {
+    employees = employees.map((e) => (e.id === thais.id ? { ...e, lateCoveredBy: isaac.id } : e));
+  }
+  const settings = w.settings.allowedOffDays === undefined ? { ...w.settings, allowedOffDays: [2, 5] as Weekday[] } : w.settings;
+  return employees === w.employees && settings === w.settings ? w : { ...w, employees, settings };
 }
 
 /**

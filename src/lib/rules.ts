@@ -141,6 +141,36 @@ export function validate(s: Schedule, employees: Employee[], settings: Settings)
       }
     });
 
+    // folga da semana só nos dias permitidos (ex.: terça ou sexta)
+    const allowedOff = settings.allowedOffDays?.length ? settings.allowedOffDays : null;
+    if (allowedOff) {
+      days.forEach((d) => {
+        const wd = weekday(d);
+        if (row[d]?.status !== "folga" || allowedOff.includes(wd) || wd === 0 || holidays.has(d)) return;
+        if (settings.dayHours?.[wd]?.shifts?.length) return; // dia com escala própria (ex.: sábado): folgar é normal
+        out.push({ severity: "alerta", code: "folga_dia", employeeId: e.id, date: d,
+          message: `${e.name} folga em ${WEEKDAY_SINGULAR[wd]}, ${brDate(d)}. A folga da semana deve cair em ${allowedOff.map((x) => WEEKDAY_SINGULAR[x]).join(" ou ")}.` });
+      });
+    }
+
+    // quem está no rodízio do fim do dia tem o horário normal coberto por outra pessoa (ex.: Thais 14–20 → Isaac 13–19)
+    const buddy = e.lateCoveredBy ? active.find((x) => x.id === e.lateCoveredBy) : undefined;
+    if (buddy && e.fixedStart && e.fixedEnd) {
+      for (let w = 0; w < s.weeks; w++) {
+        const wdays = range(addDays(s.startDate, w * 7), 7);
+        if (!wdays.some((d) => row[d]?.shift === "rodizio")) continue;
+        const brow = s.assignments[buddy.id] ?? {};
+        const wrong = wdays.find((d) => {
+          const c = brow[d];
+          return isWork(c) && !holidays.has(d) && !settings.dayHours?.[weekday(d)]?.shifts?.length && (c!.start !== e.fixedStart || c!.end !== e.fixedEnd);
+        });
+        if (wrong) {
+          out.push({ severity: "alerta", code: "cobertura_vinculada", employeeId: buddy.id, date: wrong,
+            message: `Na semana de ${brDate(wdays[0])}, ${e.name} está no rodízio do fim do dia: ${buddy.name} deve fazer ${e.fixedStart}–${e.fixedEnd} (está ${brow[wrong]!.start}–${brow[wrong]!.end} em ${brDate(wrong)}).` });
+        }
+      }
+    }
+
     // por semana
     for (let w = 0; w < s.weeks; w++) {
       const wd = range(addDays(s.startDate, w * 7), 7);

@@ -1,4 +1,4 @@
-import { addDays, mondayOf, todayLocal } from "./dates";
+import { todayLocal } from "./dates";
 import { defaultShifts, uid } from "./generator";
 import { LEGAL } from "./rules";
 import type { Employee, Settings, Workspace } from "./types";
@@ -47,33 +47,6 @@ export function newEmployee(partial: Partial<Employee> = {}): Employee {
   };
 }
 
-export function demoEmployees(): Employee[] {
-  const base = mondayOf(todayLocal());
-  const people: [string, string, Employee["gender"], number][] = [
-    ["Ana Souza", "Vendedora", "F", 8],
-    ["Bruno Lima", "Vendedor", "M", 8],
-    ["Carla Mendes", "Caixa", "F", 8],
-    ["Diego Ferreira", "Estoquista", "M", 8],
-    ["Elaine Rocha", "Vendedora", "F", 6],
-    ["Fábio Nunes", "Vendedor", "M", 8],
-    ["Gabriela Alves", "Fiscal de caixa", "F", 8],
-    ["Henrique Costa", "Vendedor", "M", 6],
-  ];
-  return people.map(([name, role, gender, dailyHours], i) =>
-    newEmployee({
-      name,
-      role,
-      gender,
-      dailyHours,
-      preferredOff: i === 1 ? [3] : [],
-      absences:
-        i === 2
-          ? [{ id: uid(), type: "ferias", start: addDays(base, 14), end: addDays(base, 27) }]
-          : [],
-    }),
-  );
-}
-
 export function emptyWorkspace(stable = false): Workspace {
   return {
     version: 1,
@@ -107,6 +80,8 @@ export function sectorTemplate(): { settings: Partial<Settings>; employees: Empl
     newEmployee({ name, role: "Atendimento", gender: name === "Isaac" ? "M" : "F", dailyHours: 6, fixedStart, fixedEnd, rotatesLate }),
   );
   const idOf = (name: string) => employees.find((e) => e.name === name)!.id;
+  // quando a Thais entra no rodízio 14–20, o Isaac cobre o horário dela (13–19)
+  employees.find((e) => e.name === "Thais")!.lateCoveredBy = idOf("Isaac");
   const openTime = "08:00";
   const closeTime = "20:00";
   return {
@@ -129,6 +104,8 @@ export function sectorTemplate(): { settings: Partial<Settings>; employees: Empl
         },
       },
       minStaff: [0, 6, 6, 6, 6, 6, 4],
+      // a folga da semana (quem trabalha o sábado) cai sempre na terça ou na sexta
+      allowedOffDays: [2, 5],
       shifts: defaultShifts(openTime, closeTime),
       lateShiftStart: "14:00",
       lateShiftEnd: closeTime,

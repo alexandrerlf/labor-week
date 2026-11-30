@@ -174,9 +174,9 @@ function monthGrid(wb: import("exceljs").Workbook, s: Schedule, employees: Emplo
       const txt = rangeShort(c.start, c.end);
       if (c.shift === "feriado") return { text: txt, bg: "FFC6E0B4", fg: "FF000000", bold: true };
       // horário normal fica vazio; no sábado (turno do dia) o horário aparece sempre, como na planilha do setor
-      if (txt === normal && c.shift !== "rodizio" && c.shift !== "dia") return { text: "" };
+      if (txt === normal && c.shift !== "rodizio" && c.shift !== "dia" && c.shift !== "cobertura") return { text: "" };
       const col = HOUR_COLORS[txt];
-      return { text: txt, bg: col?.[0] ?? "FFDDEBF7", fg: col?.[1] ?? "FF000000", bold: true, merge: c.shift === "rodizio" ? txt : undefined };
+      return { text: txt, bg: col?.[0] ?? "FFDDEBF7", fg: col?.[1] ?? "FF000000", bold: true, merge: c.shift === "rodizio" || c.shift === "cobertura" ? txt : undefined };
     };
     const vals = days.map(cellOf);
     for (let j = 0; j < days.length; j++) {
@@ -204,6 +204,7 @@ function monthGrid(wb: import("exceljs").Workbook, s: Schedule, employees: Emplo
     ["F", "folga", "FFFFFFFF", "FF1F3FE0"],
     ["", "horário normal (coluna Horários)", "FFFFFFFF", "FF000000"],
     ["14-20", "rodízio do fim do dia", HOUR_COLORS["14-20"][0], HOUR_COLORS["14-20"][1]],
+    ["13-19", "cobre o horário de quem está no rodízio", HOUR_COLORS["13-19"][0], HOUR_COLORS["13-19"][1]],
     ["8-14", "outro horário no dia (ex.: sábado)", HOUR_COLORS["8-14"][0], HOUR_COLORS["8-14"][1]],
     ["", "feriado (dia em verde)", "FF70AD47", "FF000000"],
   ];

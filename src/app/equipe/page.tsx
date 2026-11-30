@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarOff, Pencil, Plus, Search, Trash2, UserPlus, Users } from "lucide-react";
 import { Avatar, Badge, Button, Card, EmptyState, Field, Modal, PageHeader, Segmented } from "@/components/ui";
-import { demoEmployees, newEmployee, sectorTemplate } from "@/lib/defaults";
+import { newEmployee, sectorTemplate } from "@/lib/defaults";
 import { brDate, hoursLabel, todayLocal, WEEKDAY_SHORT } from "@/lib/dates";
 import { uid } from "@/lib/generator";
 import { hasFixedHours, windowHours } from "@/lib/rotation";
@@ -90,11 +90,6 @@ export default function EquipePage() {
         actions={
           <>
             <Button variant="secondary" onClick={loadSector}>Modelo do setor (horário fixo)</Button>
-            {ws.employees.length === 0 && (
-              <Button variant="secondary" onClick={() => update((w) => ({ ...w, employees: demoEmployees() }))}>
-                Carregar time de exemplo
-              </Button>
-            )}
             <Button icon={<UserPlus size={16} />} onClick={() => setEditing(newEmployee())}>
               Adicionar pessoa
             </Button>
@@ -106,10 +101,10 @@ export default function EquipePage() {
         <EmptyState
           icon={<Users size={24} />}
           title="Nenhuma pessoa cadastrada"
-          text="Adicione as pessoas do time (nome, função e se trabalham 6h ou 8h por dia). Você pode começar com um time de exemplo para conhecer o app."
+          text="Comece pelo modelo do setor, com as 8 pessoas e os horários já preenchidos, ou adicione cada pessoa."
           action={
             <>
-              <Button variant="secondary" onClick={() => update((w) => ({ ...w, employees: demoEmployees() }))}>Usar exemplo</Button>
+              <Button variant="secondary" onClick={loadSector}>Usar modelo do setor</Button>
               <Button icon={<Plus size={16} />} onClick={() => setEditing(newEmployee())}>Adicionar pessoa</Button>
             </>
           }
@@ -133,6 +128,7 @@ export default function EquipePage() {
                       <span className="font-medium text-ink-900">{e.name}</span>
                       {!e.active && <Badge>Inativo</Badge>}
                       {e.rotatesLate && <Badge tone="brand">Rodízio do fim do dia</Badge>}
+                      {e.lateCoveredBy && ws.employees.some((x) => x.id === e.lateCoveredBy) && <Badge>Coberta por {ws.employees.find((x) => x.id === e.lateCoveredBy)!.name.split(" ")[0]}</Badge>}
                       {e.worksHolidays === false && <Badge>Sem feriados</Badge>}
                       {current && <Badge tone="warn">{absLabel(current.type)} até {brDate(current.end)}</Badge>}
                     </div>
@@ -160,6 +156,7 @@ export default function EquipePage() {
           dailyLimit={ws.settings.dailyLimit}
           isNew={!ws.employees.some((x) => x.id === editing.id)}
           restored={restored}
+          others={ws.employees.filter((x) => x.active && x.id !== editing.id)}
           onClose={closeForm}
           onSave={save}
           onDelete={() => remove(editing.id)}
@@ -169,7 +166,7 @@ export default function EquipePage() {
   );
 }
 
-function EmployeeForm({ initial, isNew, dailyLimit, restored, onClose, onSave, onDelete }: { initial: Employee; isNew: boolean; dailyLimit: number; restored?: boolean; onClose: () => void; onSave: (e: Employee) => void; onDelete: () => void }) {
+function EmployeeForm({ initial, isNew, dailyLimit, restored, others = [], onClose, onSave, onDelete }: { initial: Employee; isNew: boolean; dailyLimit: number; restored?: boolean; others?: Employee[]; onClose: () => void; onSave: (e: Employee) => void; onDelete: () => void }) {
   const [e, setE] = useState<Employee>(initial);
   const dirty = JSON.stringify(e) !== JSON.stringify(initial) || !!restored;
   useEffect(() => {
@@ -266,6 +263,15 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, onClose, onSave, o
             <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={!!e.rotatesLate} onChange={(x) => set("rotatesLate", x.target.checked)} />
             <span>Varia 1 semana no mês: entra no rodízio que cobre o fim do dia</span>
           </label>
+          {e.rotatesLate && (
+            <label className="ml-6 block">
+              <span className="mb-1 block text-xs text-neutral-600">Na semana do rodízio, quem faz o horário normal dela/dele{e.fixedStart && e.fixedEnd ? ` (${e.fixedStart}–${e.fixedEnd})` : ""}:</span>
+              <select className="input py-2" value={e.lateCoveredBy ?? ""} onChange={(x) => set("lateCoveredBy", x.target.value)}>
+                <option value="">Ninguém</option>
+                {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </label>
+          )}
           <label className="flex items-start gap-2 text-sm text-ink-900">
             <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={e.worksHolidays !== false} onChange={(x) => set("worksHolidays", x.target.checked)} />
             <span>Pode trabalhar em feriados (revezamento)</span>

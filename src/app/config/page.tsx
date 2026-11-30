@@ -202,6 +202,18 @@ function SectorRotation() {
               ? "Ninguém marcado no rodízio ainda."
               : <>No rodízio ({rotating.length}): {rotating.map((e) => e.name.split(" ")[0]).join(" → ")}. A ordem continua de um mês para o outro; quem está de férias na semana passa a vez.</>}
           </p>
+          <Field label="Dias da folga na semana" hint="Quem trabalha no sábado (ou perde um dia de descanso) folga num destes dias. Nenhum marcado = qualquer dia.">
+            <div className="flex flex-wrap gap-1.5">
+              {([1, 2, 3, 4, 5, 6] as Weekday[]).filter((d) => s.openDays.includes(d)).map((d) => {
+                const on = !!s.allowedOffDays?.includes(d);
+                return (
+                  <button key={d} type="button" aria-pressed={on} onClick={() => set("allowedOffDays", on ? (s.allowedOffDays ?? []).filter((x) => x !== d) : [...(s.allowedOffDays ?? []), d].sort())} className={`h-9 w-12 rounded-lg border text-xs font-semibold transition-colors ${on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-neutral-600 hover:border-brand-500"}`}>
+                    {WEEKDAY_SHORT[d]}
+                  </button>
+                );
+              })}
+            </div>
+          </Field>
           <Field label={`Turnos do feriado (${s.holidayShifts.length} pessoa${s.holidayShifts.length === 1 ? "" : "s"})`} hint="Uma pessoa por turno. Revezamento: quem trabalhou no feriado anterior folga no próximo; depois, quem trabalhou menos feriados.">
             <WindowsEditor value={s.holidayShifts} onChange={(v) => set("holidayShifts", v)} />
           </Field>
