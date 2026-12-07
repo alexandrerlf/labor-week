@@ -57,6 +57,11 @@ export function generateSchedule(
   const active = employees.filter((e) => e.active);
   const assignments: Schedule["assignments"] = {};
   const prevA = opts.previous?.assignments ?? {};
+  /** Ajuste manual (travado) da pessoa no dia. Férias e ausências cadastradas valem mais: num dia de ausência o ajuste é descartado. */
+  const lockedCell = (e: Employee, d: string): Cell | undefined => {
+    const c = prevA[e.id]?.[d];
+    return c?.locked && !absenceOn(e, d) ? c : undefined;
+  };
   const shifts = [...settings.shifts].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
 
   // estado por pessoa entre semanas
@@ -134,7 +139,7 @@ export function generateSchedule(
       const m = new Map<string, Cell>();
       if (!isOpen(d) || holidayWorkers.has(d) || settings.dayHours?.[weekday(d)]?.shifts?.length) return m;
       for (const e of active) {
-        const locked = prevA[e.id]?.[d];
+        const locked = lockedCell(e, d);
         if (locked?.locked) { if (locked.status === "trabalho") m.set(e.id, locked); continue; }
         if (!absenceOn(e, d)) m.set(e.id, workCell(e, d));
       }
@@ -151,7 +156,7 @@ export function generateSchedule(
     const staff = days.map((d) => {
       if (!isOpen(d)) return 0;
       return active.filter((e) => {
-        const locked = prevA[e.id]?.[d];
+        const locked = lockedCell(e, d);
         if (locked?.locked) return locked.status === "trabalho";
         return !absenceOn(e, d) && holidayOff(e, d) !== true && rosterOff(e, d) !== true;
       }).length;
@@ -170,12 +175,12 @@ export function generateSchedule(
       const hours = hoursOf(e);
       const maxDays = Math.max(0, Math.min(5, Math.floor((weekLimit + 1e-6) / hours)));
       const forcedOff = days.map((d) => {
-        const locked = prevA[e.id]?.[d];
+        const locked = lockedCell(e, d);
         if (locked?.locked) return locked.status !== "trabalho";
         return !!absenceOn(e, d) || !isOpen(d) || holidayOff(e, d) === true || rosterOff(e, d) === true;
       });
       const forcedWork = days.map((d) => {
-        const locked = prevA[e.id]?.[d];
+        const locked = lockedCell(e, d);
         if (locked?.locked) return locked.status === "trabalho";
         return (holidayOff(e, d) === false || rosterOff(e, d) === false) && !absenceOn(e, d);
       });
@@ -267,7 +272,7 @@ export function generateSchedule(
       }
 
       days.forEach((d, i) => {
-        const locked = prevA[e.id]?.[d];
+        const locked = lockedCell(e, d);
         if (locked?.locked) {
           assignments[e.id][d] = { ...locked };
           return;
