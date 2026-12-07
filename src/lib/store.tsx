@@ -293,12 +293,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string) => {
       if (!supabase) return "Nuvem não configurada.";
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (typeof navigator !== "undefined" && !navigator.onLine) return "Sem internet. Conecte-se e tente de novo.";
+      let error: { message: string; status?: number } | null = null;
+      try {
+        ({ error } = await supabase.auth.signInWithPassword({ email: email.trim(), password }));
+      } catch (e) {
+        error = { message: String((e as Error)?.message ?? e) };
+      }
       if (!error) return null;
       if (/invalid login credentials/i.test(error.message)) return "E-mail ou senha incorretos.";
-      if (/rate limit|too many/i.test(error.message)) return "Muitas tentativas. Espere alguns minutos e tente de novo.";
-      if (/fetch|network/i.test(error.message)) return "Sem conexão. Tente de novo quando a internet voltar.";
-      return error.message;
+      if (/email not confirmed/i.test(error.message)) return "Esta conta ainda não foi confirmada. Peça ao administrador para confirmar no painel.";
+      if (/rate limit|too many/i.test(error.message) || error.status === 429) return "Muitas tentativas. Espere alguns minutos e tente de novo.";
+      // servidor fora do ar, pausado ou sem resposta: não é culpa da senha nem da internet
+      if (/fetch|network|timeout|load failed|unavailable|paused|inactive/i.test(error.message) || (error.status ?? 0) >= 500 || error.status === 0)
+        return "O servidor de login não respondeu. Seus dados continuam salvos neste aparelho. Tente de novo em alguns minutos ou avise o administrador.";
+      return `Não foi possível entrar (${error.message}).`;
     },
     [supabase],
   );

@@ -268,4 +268,20 @@ describe("setor com horário fixo", () => {
     expect(codes).toContain("folga_dia");
     expect(codes).toContain("cobertura_vinculada");
   });
+
+  it("férias lançadas depois valem mais que um ajuste manual no mesmo dia (e as férias tiram a pessoa da escala)", () => {
+    const { settings, employees } = setor();
+    const span = monthSpan("2027-06");
+    const thais = employees.find((e) => e.name === "Thais")!;
+    const first = generateSchedule(employees, settings, span);
+    // ajuste manual dentro do futuro período de férias e outro fora dele
+    first.assignments[thais.id]["2027-06-09"] = { status: "trabalho", shift: "fixo", start: "13:00", end: "19:00", hours: 6, locked: true };
+    first.assignments[thais.id]["2027-06-22"] = { status: "trabalho", shift: "fixo", start: "13:00", end: "19:00", hours: 6, locked: true };
+    thais.absences = [{ id: "f", type: "ferias", start: "2027-06-07", end: "2027-06-18" }];
+    const again = generateSchedule(employees, settings, { ...span, previous: first });
+    for (const d of range("2027-06-07", 12)) expect(again.assignments[thais.id][d]).toMatchObject({ status: "ausencia", absenceType: "ferias" });
+    expect(again.assignments[thais.id]["2027-06-22"]).toMatchObject({ status: "trabalho", locked: true }); // fora das férias continua
+    expect(validate(again, employees, settings).filter((v) => v.severity === "erro")).toEqual([]);
+    thais.absences = [];
+  });
 });

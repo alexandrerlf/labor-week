@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarHeart, Cloud, Download, LogOut, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import { Badge, Button, Card, Field, PageHeader, Segmented } from "@/components/ui";
 import { emptyWorkspace } from "@/lib/defaults";
@@ -22,6 +22,15 @@ export default function ConfigPage() {
   const [email, setEmail] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  // vindo de "Entre para sincronizar" (/config#conta): leva até a conta e já põe o cursor no e-mail
+  useEffect(() => {
+    if (window.location.hash !== "#conta") return;
+    const el = document.getElementById("conta");
+    el?.parentElement?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const t = setTimeout(() => emailRef.current?.focus({ preventScroll: true }), 350);
+    return () => clearTimeout(t);
+  }, []);
   const days: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
   return (
@@ -85,9 +94,10 @@ export default function ConfigPage() {
 
         <SectorRotation />
 
-        <Card className="space-y-4 p-6">
+        <Card className="scroll-mt-24 space-y-4 p-6 md:scroll-mt-8">
+          <span id="conta" className="sr-only">Conta</span>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900"><Cloud size={17} /> Nuvem e painel ao vivo</div>
+            <div className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900"><Cloud size={17} /> Conta e sincronização</div>
             {cloudEnabled ? (
               <Badge tone={sync === "sincronizado" ? "ok" : sync === "erro" ? "bad" : "neutral"}>
                 {{ sincronizado: "Sincronizado", sincronizando: "Sincronizando…", desconectado: "Não conectado", erro: "Falha ao sincronizar", local: "Só no aparelho" }[sync]}
@@ -117,7 +127,7 @@ export default function ConfigPage() {
                 Entre com o e-mail e a senha do gestor para <b>guardar a escala na conta</b>: se trocar de celular ou limpar o navegador, nada se perde, e o celular e o computador ficam iguais, ao vivo.
               </p>
               <form className="grid gap-2 md:grid-cols-[1fr_1fr_auto]" onSubmit={async (e) => { e.preventDefault(); const err = await signIn(email, password); setMsg(err); if (!err) setPassword(""); }}>
-                <input className="input" type="email" required autoComplete="username" placeholder="e-mail do gestor" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="E-mail" />
+                <input ref={emailRef} className="input" type="email" required autoComplete="username" placeholder="e-mail do gestor" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="E-mail" />
                 <input className="input" type="password" required autoComplete="current-password" placeholder="senha" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Senha" />
                 <Button type="submit">Entrar</Button>
               </form>
