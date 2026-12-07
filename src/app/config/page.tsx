@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CalendarHeart, Cloud, Download, LogOut, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
 import { Badge, Button, Card, Field, PageHeader, Segmented } from "@/components/ui";
@@ -134,7 +135,12 @@ export default function ConfigPage() {
               <p className="text-xs text-neutral-600">Esqueceu a senha? Peça ao administrador para redefinir no painel do Supabase.</p>
             </div>
           )}
-          {msg && <p className="text-xs text-slate-500">{msg}</p>}
+          {msg && (
+            <p className="text-xs text-slate-500">
+              {msg}
+              {!session && <> <Link href="/suporte?de=login" className="font-semibold text-brand-600 hover:text-brand-700">Relatar problema</Link></>}
+            </p>
+          )}
         </Card>
 
         <Card className="space-y-4 p-6">
