@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { CalendarRange, Cloud, CloudOff, Download, HelpCircle, LayoutDashboard, RefreshCw, Scale, Settings, Users } from "lucide-react";
+import { CalendarRange, Cloud, CloudOff, Download, HelpCircle, LayoutDashboard, MessageSquareWarning, RefreshCw, Scale, Settings, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Onboarding, openTutorial } from "./Onboarding";
 import { BrandLockup, BrandMark } from "./Brand";
 import { Modal } from "./ui";
 import { openInstallHelp, PwaNotices } from "./PwaNotices";
+import { installErrorLog } from "@/lib/errorLog";
+import { VERSION_LABEL } from "@/lib/version";
 
 const NAV = [
   { href: "/", label: "Painel", icon: LayoutDashboard },
@@ -89,7 +91,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  useEffect(installErrorLog, []);
+
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  // abre o relato já com a tela de onde a pessoa veio
+  const reportHref = path.startsWith("/suporte") ? "/suporte" : `/suporte?de=${encodeURIComponent(path)}`;
 
   return (
     <div className="flex min-h-dvh">
@@ -127,6 +133,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button onClick={openInstallHelp} className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-white">
               <Download size={18} strokeWidth={1.8} /> Instalar app
             </button>
+            <Link
+              href={reportHref}
+              aria-current={active("/suporte") ? "page" : undefined}
+              className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors ${active("/suporte") ? "bg-white/[0.08] text-white" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
+            >
+              <MessageSquareWarning size={18} strokeWidth={1.8} /> Relatar problema
+            </Link>
           </div>
         </div>
         <div className="mt-auto space-y-3 px-2.5">
@@ -134,6 +147,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <p className="text-[11px] leading-relaxed text-slate-500">
             Ferramenta de apoio à EC 141/2026. Valide a escala com o RH e a convenção coletiva.
           </p>
+          <Link href="/suporte" className="num block text-[11px] text-slate-500 transition-colors hover:text-slate-300" title="Versão do app (para relatar problemas)">
+            Versão {VERSION_LABEL}
+          </Link>
         </div>
       </aside>
 
@@ -144,6 +160,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="px-2"><SyncBadge compact /></span>
             <button onClick={openInstallHelp} className="grid h-9 w-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white" aria-label="Instalar app"><Download size={18} /></button>
             <button onClick={openTutorial} className="grid h-9 w-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white" aria-label="Como usar"><HelpCircle size={18} /></button>
+            <Link href={reportHref} className="grid h-9 w-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white" aria-label="Relatar problema"><MessageSquareWarning size={18} /></Link>
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-9 xl:px-10">{children}</main>
