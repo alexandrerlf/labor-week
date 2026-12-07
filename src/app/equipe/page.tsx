@@ -172,10 +172,18 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, others = [], onClo
     if (dirty) writeDraft(e);
   }, [e, dirty]);
   const cancel = () => {
-    if (dirty && !confirm("Descartar as alterações desta pessoa?")) return;
+    if ((dirty || absTouched) && !confirm("Descartar as alterações desta pessoa?")) return;
     onClose();
   };
   const [abs, setAbs] = useState<Absence>({ id: uid(), type: "ferias", start: todayLocal(), end: todayLocal() });
+  // ausência preenchida mas ainda não adicionada à lista: entra junto ao salvar, para não se perder
+  const [absTouched, setAbsTouched] = useState(false);
+  const editAbs = (a: Absence) => {
+    setAbs(a);
+    setAbsTouched(true);
+  };
+  const withPendingAbsence = (list: Absence[]) =>
+    absTouched && abs.start && abs.end && !list.some((x) => x.type === abs.type && x.start === abs.start && x.end === abs.end) ? [...list, abs] : list;
   const set = <K extends keyof Employee>(k: K, v: Employee[K]) => setE((x) => ({ ...x, [k]: v }));
   const preset = [6, 8, 8.4].includes(e.dailyHours) ? e.dailyHours : -1;
   const toggleDay = (d: Weekday) => set("preferredOff", e.preferredOff.includes(d) ? e.preferredOff.filter((x) => x !== d) : [...e.preferredOff, d]);
@@ -194,7 +202,7 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, others = [], onClo
             disabled={!e.name.trim() || !!e.fixedStart !== !!e.fixedEnd}
             onClick={() => {
               const fixed = e.fixedStart && e.fixedEnd ? Math.min(windowHours(e.fixedStart, e.fixedEnd), dailyLimit) : null;
-              onSave({ ...e, name: e.name.trim(), dailyHours: fixed ?? e.dailyHours, fixedStart: e.fixedStart || undefined, fixedEnd: e.fixedEnd || undefined });
+              onSave({ ...e, name: e.name.trim(), dailyHours: fixed ?? e.dailyHours, fixedStart: e.fixedStart || undefined, fixedEnd: e.fixedEnd || undefined, absences: withPendingAbsence(e.absences) });
             }}
           >
             Salvar
@@ -288,7 +296,7 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, others = [], onClo
         <div className="mb-3 flex items-center justify-between">
           <div>
             <div className="text-sm font-semibold text-ink-900">Férias e ausências</div>
-            <div className="text-xs text-neutral-600">Nesses dias a pessoa não entra na escala.</div>
+            <div className="text-xs text-neutral-600">Nesses dias a pessoa não entra na escala. Depois de salvar, toque em Gerar novamente na Escala.</div>
           </div>
         </div>
         {e.absences.length > 0 && (
@@ -307,12 +315,12 @@ function EmployeeForm({ initial, isNew, dailyLimit, restored, others = [], onClo
           </div>
         )}
         <div className="grid gap-2 md:grid-cols-[1fr_1fr_1fr_auto]">
-          <select className="input" value={abs.type} onChange={(x) => setAbs({ ...abs, type: x.target.value as AbsenceType })}>
+          <select className="input" value={abs.type} onChange={(x) => editAbs({ ...abs, type: x.target.value as AbsenceType })}>
             {ABS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
           </select>
-          <input type="date" className="input" value={abs.start} onChange={(x) => setAbs({ ...abs, start: x.target.value, end: abs.end < x.target.value ? x.target.value : abs.end })} />
-          <input type="date" className="input" value={abs.end} min={abs.start} onChange={(x) => setAbs({ ...abs, end: x.target.value })} />
-          <Button variant="secondary" icon={<Plus size={15} />} onClick={() => { set("absences", [...e.absences, abs]); setAbs({ ...abs, id: uid() }); }}>
+          <input type="date" className="input" value={abs.start} onChange={(x) => editAbs({ ...abs, start: x.target.value, end: abs.end < x.target.value ? x.target.value : abs.end })} aria-label="Início" />
+          <input type="date" className="input" value={abs.end} min={abs.start} onChange={(x) => editAbs({ ...abs, end: x.target.value })} aria-label="Fim" />
+          <Button variant="secondary" icon={<Plus size={15} />} onClick={() => { set("absences", [...e.absences, abs]); setAbs({ ...abs, id: uid() }); setAbsTouched(false); }}>
             Adicionar
           </Button>
         </div>
