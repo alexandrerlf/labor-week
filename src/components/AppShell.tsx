@@ -45,7 +45,7 @@ function SyncBadge({ compact = false }: { compact?: boolean }) {
   } as const;
   const m = map[sync as keyof typeof map];
   return (
-    <Link href="/config" className={`${base} ${m.c} transition-colors hover:text-white`}>
+    <Link href="/config#conta" className={`${base} ${m.c} transition-colors hover:text-white`}>
       {m.i} <span className={compact ? "sr-only" : ""}>{m.t}</span>
     </Link>
   );
